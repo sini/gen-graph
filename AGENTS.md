@@ -237,7 +237,7 @@ Each row verified in this run against `g = import ./. { }` (root `default.nix`, 
 
 ## Theory
 
-Claimed in `README.md:1349-1366` (*Theoretical Foundations*; the entries themselves are `1355-1366`), which tags each source *Implements*, *Informed by* or *cited unverified* inline, and restated in per-file header comments.
+Claimed in `README.md:1347-1364` (*Theoretical Foundations*; the entries themselves are `1355-1366`), which tags each source *Implements*, *Informed by* or *cited unverified* inline, and restated in per-file header comments.
 
 **Implements**
 
