@@ -30,13 +30,9 @@ let
   # This is the check a `//` chain over the modules would have made by construction, run here
   # rather than at every load. A name listed twice in the literal is the evaluator's own parse
   # error; a name two modules export is refused below, where the old chain resolved it last-wins.
-  # `key` and the four tombstones are the literal's own and no module's.
+  # `key` is the literal's own and no module's.
   nonModule = [
     "key"
-    "query"
-    "regex"
-    "labeledFrom"
-    "boundedBy"
   ];
   modules = import ../../lib/modules.nix { prelude = genPrelude; };
   namesOf = builtins.mapAttrs (_: builtins.attrNames);
@@ -69,7 +65,6 @@ let
 
   pinned = [
     "ancestorsOf"
-    "boundedBy"
     "canReach"
     "closureClass"
     "closureOf"
@@ -112,7 +107,6 @@ let
     "isNodeRef"
     "key"
     "labeledFixtures"
-    "labeledFrom"
     "labeledTranspose"
     "leaves"
     "lowlink"
@@ -127,12 +121,10 @@ let
     "nodeRefFindings"
     "pathsBetween"
     "phaseOrder"
-    "query"
     "reachableFrom"
     "reachableVia"
     "reachableWhere"
     "refName"
-    "regex"
     "roots"
     "seededFixpoint"
     "select"

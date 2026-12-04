@@ -1078,9 +1078,7 @@ g = {
 
 **This library does not resolve over it.** Resolution — reachability under a label expression,
 witness paths, visibility under a label order, boundary marks — is gen-scope's one calculus,
-`resolve`, over an evaluated scope: one calculus, owned by the library that evaluates. `query`, `regex`, `labeledFrom` and
-`boundedBy` are tombstones that refuse by name and say what replaced them; `series`, `layers`,
-`fixpoint`, `queryFold`, `queryArrivals` and the rank helpers had no caller and are gone. What
+`resolve`, over an evaluated scope: one calculus, owned by the library that evaluates. What
 stays here is classical, and each surface is **node-set-total**, which is why `nodes` is part of
 the record: an accessor's domain is not enumerable, so a node set cannot be recovered from
 `labeledEdges` afterwards.

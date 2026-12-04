@@ -11,7 +11,7 @@
 # THEORY. The relation projected is van Antwerpen et al. (2018), *Scopes as Types*, Fig. 1's
 # `edges  Edges ::= s —l→ s` with the label FORGOTTEN at the projection: the attribute name is `l`,
 # and `concatMap` flattens it away. That debt to the primary is deliberate and is paid down by
-# `labeledFrom` + `forgetLabels`, already in this library — the re-entry trigger is the first
+# a hand-written labeled record + `forgetLabels`, already in this library — the re-entry trigger is the first
 # consumer that needs to know WHICH relation an edge came from. Building a labelled relation today
 # only to forget it at its single call site is machinery no oracle could fail.
 #
