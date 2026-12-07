@@ -53,7 +53,7 @@ in
       ];
     };
 
-    # 3w9e7-dependent: re-pin when the node-id ruling decides what a node id is
+    # Node-id-dependent: re-pin when the node-id ruling decides what a node id is
     test-3w9e7-mkGraph-edges-pass-an-int-target-through = {
       expr = unkeyed.mkGraph-edges-to-int;
       expected = [ 42 ];

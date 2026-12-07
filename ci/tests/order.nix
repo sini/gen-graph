@@ -274,7 +274,7 @@ in
     };
 
     # ── phaseOrder CHANGE DETECTOR — explicitly NON-NORMATIVE ──
-    # This is not a contract assertion: nz21 (2026-08-19) ruled the specific min-key
+    # This is not a contract assertion: a ruling of 2026-08-19 made the specific min-key
     # permutation NOT NORMATIVE, and this cell re-baselines, deliberately, at the ADR-0009
     # default flip — that is the cell working, not the cell breaking. Its only job is to go
     # RED when `phaseOrder`'s emitted permutation moves, because no other cell in this file

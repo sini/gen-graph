@@ -220,7 +220,7 @@ in
 
   # ── THE UNKEYED ANSWERS ──
   # An endpoint passed through without keying is not checked for type here: whether an int is a
-  # node id there is 3w9e7's ruling. These pin today's answers, so the landing of that ruling reds
+  # node id there is the node-id ruling's to decide. These pin today's answers, so the landing of that ruling reds
   # them and forces a deliberate re-pin rather than a silent drift.
   unkeyed = {
     mkGraph-edges-to-int = (G.mkGraph { edges = [ (e "a" 42) ]; }).edges "a";
