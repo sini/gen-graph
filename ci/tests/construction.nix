@@ -1,4 +1,4 @@
-# ── THE CONSTRUCTION FAMILY REFUSES MALFORMED CALLER DATA BY NAME (den-hoag-ndte) ───────────────
+# ── THE CONSTRUCTION FAMILY REFUSES MALFORMED CALLER DATA BY NAME ───────────────────────────────
 # `mkGraph`, `fromScan`, `fromRegistry`, `field` and `fields` read caller data, and
 # a read that met the wrong shape aborted past `tryEval`. Each read is guarded where it already
 # was (`lib/registry.nix`), so every malformed construction refuses catchably, and a read that
@@ -53,7 +53,7 @@ in
       ];
     };
 
-    # 3w9e7-dependent: re-pin when den-hoag-3w9e7 rules what a node id is
+    # 3w9e7-dependent: re-pin when the node-id ruling decides what a node id is
     test-3w9e7-mkGraph-edges-pass-an-int-target-through = {
       expr = unkeyed.mkGraph-edges-to-int;
       expected = [ 42 ];

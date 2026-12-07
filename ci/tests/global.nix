@@ -371,7 +371,7 @@ in
     };
     # `transpose`'s output must satisfy the full accessor contract (`edges`, `nodes`, `parent`,
     # `nodeData`) or a consumer needing `parent`/`nodeData` aborts uncatchably on a missing
-    # required argument rather than failing `false` — den-hoag-irr4. `nodeData` and `parent` are
+    # required argument rather than failing `false`. `nodeData` and `parent` are
     # outside the `connect` algebra transpose reverses, so they carry through unchanged.
     test-transpose-composes-with-select = {
       expr = builtins.sort builtins.lessThan (

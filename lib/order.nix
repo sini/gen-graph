@@ -122,22 +122,22 @@ let
   #     moves it. A consumer whose value depends on the order among incomparable nodes declares
   #     that order itself, as edges, rather than inheriting this one. `lessThan` is thereby not
   #     promised to order an antichain: its promised role is canonicity, (2). The owner's reading
-  #     (den-hoag-nz21, 2026-08-19) and the premise it rests on (OPEN 4.A, 2026-08-05: "a pinned,
+  #     (2026-08-19) and the premise it rests on (OPEN 4.A, 2026-08-05: "a pinned,
   #     DECLARED order — not one specific order") are the basis.
   # `topoOrderKahn` is outside (3): it is the named algorithm, and its ready discipline is the
   # arm's own, stated at `step` and pinned by the cells that bind the arm by name.
   #
-  # OPTIONS FIRST, THEN THE GRAPH (den-hoag-4308w; the options-first order and the open data
-  # record are owner-ruled on den-hoag-7gp66 and den-hoag-nvrl1). Both steps are doors (P2,
+  # OPTIONS FIRST, THEN THE GRAPH (the options-first order and the open data
+  # record are owner-ruled). Both steps are doors (P2,
   # `prelude.door`). The options set is CLOSED: an unknown option is refused by name, catchably,
   # when `topoOrder opts` is formed. The graph record is OPEN: an accessor record carrying more
   # than `nodes` and `edges` — a gen-product pgraph's `parent`, `nodeData`, `product` — is ordered
   # as it stands, and that width is lawful (ADR-0012 as amended); a record that is not an attrset,
   # or that lacks `nodes` or `edges`, is refused by name at its own application.
   # ★ AN OPTION WRITTEN ON THE GRAPH RECORD IS IGNORED, not refused — the price of an open record
-  # (den-hoag-nvrl1, arm B). The misplaced-option guard (`optionsStep`) is wired where P2 moved an
+  # (owner-ruled). The misplaced-option guard (`optionsStep`) is wired where P2 moved an
   # option OFF a record, so a caller's unmigrated call cannot drop it silently; these options were
-  # never on the graph record (den-hoag-4308w put them first), so no such call exists here.
+  # never on the graph record (they come first), so no such call exists here.
   #
   # NON-THROWING on a cycle: the consumers that drove this shape build their own diagnostic
   # from the cycle set (gen-pipe named the channels and the operators; gen-edge named the
@@ -536,7 +536,7 @@ let
       # has a key strictly below it. The heap then emits an order the array does not: five
       # independent nodes under `_: _: false` give `n0 n2 n3 n4 n1` against the array's
       # `n0 n1 n2 n3 n4`, both valid. Pinned by
-      # `test-topo-heap-root-min-key-needs-total-lessThan` (den-hoag-panvb).
+      # `test-topo-heap-root-min-key-needs-total-lessThan`.
       step =
         st:
         if st.ready == null then

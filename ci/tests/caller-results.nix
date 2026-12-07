@@ -1,10 +1,10 @@
-# ── A CALLER FUNCTION'S RESULT IS REFUSED WHERE IT IS CONSUMED (den-hoag-pqp4z) ───────────────
+# ── A CALLER FUNCTION'S RESULT IS REFUSED WHERE IT IS CONSUMED ────────────────────────────────
 # `cyclicEdgesWhere`'s `p` is applied by the labeled surfaces and its result read, and the labeled
 # record's `labeledEdges` is applied wherever the record is read. Unguarded, a result of the wrong
 # type aborted past `tryEval` (`expected a Boolean but found an integer`). These cells assert every
 # arm is refused CATCHABLY; the messages are pinned on `testsError` (`ci/tests-error.nix`,
 # `caller-results`). The walk surfaces' `where`, `groupBy`, `advance` and `marksOf` retired with the
-# calculus (den-hoag-gayc U3); resolution is gen-scope's `resolve`.
+# calculus; resolution is gen-scope's `resolve`.
 { genGraph, ... }:
 let
   inherit (genGraph)

@@ -1,4 +1,4 @@
-# NOT A SUITE. The door family (den-hoag-7gp66 P1, then P2): every published step that takes a record
+# NOT A SUITE. The door family: every published step that takes a record
 # is a `prelude.door` — an OPTIONS step (closed) or a RECORD step (open, R5). `ci/tests/doors.nix`
 # asserts the refusals catchable, the valid call unchanged and the published contract equal to the
 # row; `ci/tests-error.nix` (`door-refusals`, `door-naming`) pins them by message. Held once so both
@@ -18,7 +18,7 @@ let
     edges = id: { a = [ "b" ]; }.${id} or [ ];
   };
   isRegistered = id: builtins.elem id g.nodes;
-  # A labeled record is written as data (den-hoag-gayc U3): `g`'s edges, each labelled `x`.
+  # A labeled record is written as data: `g`'s edges, each labelled `x`.
   labeled = {
     inherit (g) nodes;
     labeledEdges =

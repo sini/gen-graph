@@ -10,15 +10,15 @@ let
     renderId
     ;
 
-  # ── THE CONSTRUCTION FAMILY'S REFUSALS (den-hoag-ndte, ADR-0025 item 1) ──
+  # ── THE CONSTRUCTION FAMILY'S REFUSALS (ADR-0025 item 1) ──
   # A constructor reads caller DATA, and a read that met the wrong shape aborted past `tryEval`.
   # Each read is guarded where it already was, never pre-scanned, so a refusal fires exactly where
   # the unguarded read died or misread: the discipline `lib/query.nix` states for the accessor's
   # result. SHAPE (a list, a record, a field present) is checked at every read; an endpoint's
-  # STRINGNESS only where the constructor KEYS it (`key.nix` `identifier`, den-hoag-bkdkg): a read
-  # that passes an endpoint through unkeyed is den-hoag-3w9e7's, which rules what a node id is.
+  # STRINGNESS only where the constructor KEYS it (`key.nix` `identifier`): a read
+  # that passes an endpoint through unkeyed is governed by the ruling on what a node id is.
   # Messages name the type and the POSITION, never the value (a refusal that coerced caller data
-  # would abort in the act of refusing), and the door the caller invoked (den-hoag-7gp66 Q2 (ii)).
+  # would abort in the act of refusing), and the door the caller invoked.
   # An element's "has no 'X'" is a data record's required-field check, kept local as
   # `mkDeclaredEdges` keeps its own: the shared required-field check of the uniform-API grammar
   # (`specs/2026-09-25-gen-uniform-api-grammar-spec.md` P1) is APPLIED to a door's native formals,
@@ -389,7 +389,7 @@ let
         ) n;
         derivedEdges = builtins.concatLists perItem;
         # The graph KEYS each source, so it is handed the id checked for stringness; the published
-        # `derivedEdges` carry it as read (den-hoag-3w9e7 rules the unkeyed read).
+        # `derivedEdges` carry it as read (the node-id ruling governs the unkeyed read).
         keyedEdges = builtins.concatLists (
           builtins.genList (
             i:

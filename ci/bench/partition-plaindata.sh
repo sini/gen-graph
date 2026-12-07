@@ -18,8 +18,8 @@
 #
 # Exit codes are read IMMEDIATELY — `$?` after a pipe reads the pipe's last stage.
 #
-# ★ `legacy`/`fnControl` FIRING IS READ OFF THE SIGNATURE, NOT JUST THE EXIT CODE (den-hoag-
-# ceiling-exitcode-blind-k7zcp). A nonzero exit alone does not say the JSON-crossability
+# ★ `legacy`/`fnControl` FIRING IS READ OFF THE SIGNATURE, NOT JUST THE EXIT CODE.
+# A nonzero exit alone does not say the JSON-crossability
 # failure is what aborted the cell — a typo'd arm name aborts too, with an unrelated
 # diagnosis, and a blind exit-code check would count that as a fired control just the same.
 # `label` anchors on the evaluator's own last `error:` line (gen-scope's engine-ceiling.sh /

@@ -26,7 +26,7 @@
 # never enumerate `nodes`) and the amortization is a decision the CALLER makes by binding
 # `hoistEdges` once and spending the result.
 #
-# The traversals are `builtins` alone; gen-prelude is taken for `door` only (den-hoag-7gp66 P2):
+# The traversals are `builtins` alone; gen-prelude is taken for `door` only:
 # each published door is `door` over the unchecked core its sibling doors call.
 { prelude }:
 let
@@ -71,8 +71,8 @@ let
   # mismatch (`cannot compare a set with a string`), which escapes `builtins.tryEval`. So `target`
   # sends a non-string through `identifier` before the closure sees it, here, in `canReach` and in
   # `selfReachable` (`closureVia` does the same for a `succ` result): a set, list, function, null
-  # or a scalar other than a string is refused by the door's name (den-hoag-3w9e7, den-hoag-7gp66
-  # OQ13 arm a: a node id is a string). `target` is the lambda `map` already applied, so a string
+  # or a scalar other than a string is refused by the door's name (a node id is
+  # a string). `target` is the lambda `map` already applied, so a string
   # pays one `isString` and no call; the refusal path pays `identifier`'s own retest, once, on the
   # way to a throw that never returns.
   # `who` is `within <door> "reachableFrom"` when another door reaches it (R6, `key.nix`).
@@ -219,7 +219,7 @@ let
   # Walk parent chain upward (with cycle protection).
   # Silently terminates on cyclic parent chains.
   #
-  # A `genericClosure` over the parent chain (den-hoag-kirr's `dependentsFrontier` construction):
+  # A `genericClosure` over the parent chain (the `dependentsFrontier` construction):
   # the operator applies `parent` once and emits the one parent, so the closure's element order
   # IS the chain order, and its C-level done set is the cycle guard. It keys by `==`, which
   # ignores string context — the partition `attrKey` induces — so a context-carrying id comes
@@ -404,7 +404,7 @@ let
       # The element shape is this library's own `succ` contract, and it is tested by primops alone,
       # so a visit costs no lambda call. A list of string keys passes on that test. Any other key
       # goes through `identifier`, which refuses a set, list, function, null or a scalar other than
-      # a string by name before the closure compares it (den-hoag-3w9e7, den-hoag-7gp66 OQ13 arm a).
+      # a string by name before the closure compares it.
       notSucc =
         id: xs: ks:
         if

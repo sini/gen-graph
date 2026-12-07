@@ -8,8 +8,8 @@
 # ★ THE NO-EARLIER CELL is the one that decides the construction. A field is checked where the
 # surface reads it and not before, so an edge whose target a surface never reads never has its
 # target judged: gen-view lawfully hangs `s —r→ d` edges whose target is a datum. An eager
-# whole-result check refuses that graph — measured, den-hoag-vq94z spec §0.5. The walk modes that
-# first carried this cell retired with the calculus (den-hoag-gayc U3); `cyclicEdgesWhere` under a
+# whole-result check refuses that graph — measured. The walk modes that
+# first carried this cell retired with the calculus; `cyclicEdgesWhere` under a
 # `p` that reads its label and is never true reads every label and no target, which is the same
 # discriminator.
 { genGraph, ... }:

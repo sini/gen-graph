@@ -1,4 +1,4 @@
-# THE IDENTIFIER DOORS (den-hoag-bkdkg, ADR-0025 item 1): a door taking a node id refuses a value
+# THE IDENTIFIER DOORS (ADR-0025 item 1): a door taking a node id refuses a value
 # that is never one, by name and catchably; the message cells live on `testsError`
 # (`identifier-refusal`). This file holds what the refusal must NOT change and the one thing an
 # error cell cannot say: that the refusal is a throw `tryEval` observes, not an interpreter abort.
@@ -86,10 +86,10 @@ in
         [ "b" ]
       ];
     };
-    # den-hoag-bkdkg C1 held these bodies key-polymorphic; den-hoag-7gp66 OQ13 (arm a, 2026-09-26)
+    # An earlier ruling held these bodies key-polymorphic; the node-id ruling (2026-09-26)
     # supersedes that reading for the `genericClosure`-keyed doors — a node id is a string
     # everywhere, so an int now refuses here exactly as a set/list/function/null already did
-    # (den-hoag-3w9e7's rescope names these 8; the reason is `identifier` above, not a new guard).
+    # (these are the 8 such doors; the reason is `identifier` above, not a new guard).
     test-the-string-only-doors-now-refuse-integer-ids-catchably = {
       expr = map refused [
         (G.reachableFrom { edges = ie; } 0)

@@ -356,7 +356,7 @@ let
   # THE CLOSURE'S REFUSAL NAMES ITS CAUSE, AND THIS IS THE ONLY BINDING THAT MAY.
   #
   # `step` below is not the caller's: it is built from `unionEdges`, which since
-  # `den-hoag-6gqe` item 3 is `filterAttrs (targets != [ ]) (genAttrs allKeys (k: unique
+  # its rewrite is `filterAttrs (targets != [ ]) (genAttrs allKeys (k: unique
   # ((a.k or [ ]) ++ (b.k or [ ]))))` (`edge-maps.nix`) — RELATION-PURE, dropping a row that
   # unions to empty rather than carrying it as bookkeeping. What is monotone is EDGE CONTENT,
   # not the literal key set: `current.k ⊆ step(current).k` holds for every key under the `.k

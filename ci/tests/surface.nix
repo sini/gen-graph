@@ -24,7 +24,7 @@
 let
   v = genGraph;
 
-  # THE LITERAL AGAINST ITS MODULE RECORD (den-hoag-9lg69). `lib/default.nix` publishes one
+  # THE LITERAL AGAINST ITS MODULE RECORD. `lib/default.nix` publishes one
   # `inherit (modules.<m>)` clause per module, so a name a module gains and no clause lists is
   # unpublished silently, and a name listed under a module that lacks it fails only when demanded.
   # This is the check a `//` chain over the modules would have made by construction, run here

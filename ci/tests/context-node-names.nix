@@ -1,6 +1,6 @@
 # Context-carrying node names: a node, scope, key or label whose name is a string WITH store
 # context (`baseNameOf pkgs.hello` is one) is KEYED by its text, so every walk completes where it
-# used to abort uncatchably, and the caller's value keeps its context (den-hoag-u9k7j).
+# used to abort uncatchably, and the caller's value keeps its context.
 #
 # `x` below is the text "x" carrying a store-path context. Every accessor the fixtures hand the
 # library decides membership by `==` (`at`), never by keying the id itself, so an abort here is the
@@ -176,7 +176,7 @@ let
         ]
         [ ];
   };
-  # A labeled record written as data (den-hoag-gayc U3), labels in name order.
+  # A labeled record written as data, labels in name order.
   labOf =
     nodes: t: perLabelIncludeB:
     let

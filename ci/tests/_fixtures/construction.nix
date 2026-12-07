@@ -218,7 +218,7 @@ in
       }).nodes;
   };
 
-  # ── THE UNKEYED ANSWERS, den-hoag-3w9e7's ──
+  # ── THE UNKEYED ANSWERS ──
   # An endpoint passed through without keying is not checked for type here: whether an int is a
   # node id there is 3w9e7's ruling. These pin today's answers, so the landing of that ruling reds
   # them and forces a deliberate re-pin rather than a silent drift.

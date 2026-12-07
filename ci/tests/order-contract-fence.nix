@@ -1,4 +1,4 @@
-# The door's order contract, fenced (den-hoag-nz21). `lib/order.nix` declares three clauses at
+# The door's order contract, fenced. `lib/order.nix` declares three clauses at
 # `topoOrder`: TOPOLOGICALITY and PERMUTATION-INDEPENDENCE are promised; WHICH linear extension
 # the door emits is declared and pinned, NOT normative. A cell that pins the door's pick is a
 # change detector and carries `change-detector` in its name; every other cell must hold under
@@ -114,7 +114,7 @@ let
     ) order;
 
   # The stand-in moves the door's PICK and nothing else: the real door is applied to `opts` first, so
-  # its options refusal fires where the door's own does — when the options are applied (den-hoag-7gp66).
+  # its options refusal fires where the door's own does — when the options are applied.
   perturbed = mode: {
     # Both steps' published contracts are kept (`//` over each door, P2): only the ANSWER is
     # perturbed, so a cell about a contract does not read a perturbation that moved no order.

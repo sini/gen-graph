@@ -881,7 +881,7 @@ let
 
   # ── THE FRONT DOOR ──
   # The default is the `lowlink` arm, reached through `lowlinkAs (within "condensation"
-  # "lowlink")` rather than the bare `lowlink` binding (den-hoag-7gp66 P1, P-2), so the finisher's
+  # "lowlink")` rather than the bare `lowlink` binding, so the finisher's
   # own name is what a caller depending on the delegation's cost/behaviour actually sees —
   # `condensation` is a distinct binding, not an alias, but it delegates the WORK unchanged: same
   # finisher, same tag map, same accessor. Changing the default changes this line and nothing a
@@ -926,7 +926,7 @@ let
   # arrives from the caller, so the library does not even know that much. Naming this result
   # after the program-level property would have the library assert a theorem about objects
   # it cannot observe. A caller that does have programs — the well-definedness gate,
-  # ruled to gen-view (boundedWellDefinedSchedule; den-hoag-6poeg) — names it there,
+  # ruled to gen-view (boundedWellDefinedSchedule) — names it there,
   # where the reading "this label MEANS negation" exists.
   #
   # WITNESSES, not a boolean: a caller refusing a graph has to say which edges did it, and

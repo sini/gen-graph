@@ -1,6 +1,6 @@
 # walks.nix — the reachability walks (`expandPreorder`, `foldReach`, `foldPreorder`,
 # `ancestorsOf`) run past every ceiling the old self-recursive construction had, and keep
-# their exact answers (den-hoag-2t0sj, den-hoag-ngtxq).
+# their exact answers.
 #
 # The fan-out and depth cells are sized past the measured old boundaries: on `00fe4bf`
 # `expandPreorder` aborted with CSTACK on a 40,001 star (uncatchable: the suite process

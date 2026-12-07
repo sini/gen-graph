@@ -21,32 +21,32 @@
 # its string and a path is copied to the store. Unguarded, a forged non-string identifier would be
 # admitted silently as a key.
 #
-# A NON-STRING IS REFUSED HERE, BY THE DOOR'S NAME (den-hoag-2m5iy). Nix refuses every non-string
+# A NON-STRING IS REFUSED HERE, BY THE DOOR'S NAME. Nix refuses every non-string
 # as an attribute name (int, bool, float, null, path, a set, an `outPath` set), and that refusal
 # escapes `builtins.tryEval`. The throw sits in the thunk the keying operation forces, so it refuses
 # exactly the values that operation would abort on, at the same point, and adds no check at any read
 # that does not key (ADR-0025 item 1: a value or a named refusal). The one attribute-name form that
 # admits a non-string is `{ ${null} = …; }`, which DROPS the binding; a former fed by caller data
-# refuses that null instead of losing it. "(a string)" is `identifier`'s rule, and den-hoag-7gp66
-# OQ13 ruled it the answer for a node id everywhere (arm a, 2026-09-26): the `genericClosure`
+# refuses that null instead of losing it. "(a string)" is `identifier`'s rule, and a ruling
+# made it the answer for a node id everywhere (2026-09-26): the `genericClosure`
 # doors (`reachableFrom`, `reachableWhere`, `canReach`, `coScc`, `selfReachable`, `reachableVia`,
 # `selfReachableVia`, `fromRegistryDown`) route their targets through `identifier` now, not
 # `nodeKey`. `nodeKey` itself is UNCHANGED and still admits int/bool/float — it is the entry guard
 # for a door whose closure keys on `builtins.toJSON […]` rather than on the raw id, so a scalar there
 # never reaches `genericClosure`'s native comparator and the type-heterogeneity abort this ruling
-# closes does not arise for it (den-hoag-3w9e7's rescope).
+# closes does not arise for it.
 #
 # `who` is the door the caller invoked. A door binds its former once, `toKey = attrKey who;`, so a
 # key formed costs one application, as it did before the refusal existed.
 #
-# ★ A SHARED PRIMITIVE REACHED THROUGH ANOTHER DOOR REFUSES UNDER THAT DOOR'S NAME (R6, den-hoag-7gp66):
+# ★ A SHARED PRIMITIVE REACHED THROUGH ANOTHER DOOR REFUSES UNDER THAT DOOR'S NAME (R6):
 # the door passes `within door prim` where the primitive takes its `who`, and the refusal reads
 # `<prefix>.<door>: … (in <prim>)` — the caller is told the door they called, and where it failed.
 # Every refusal below renders `who` through `say`, which is the identity on a plain door name.
 #
-# `prefix` is the library name every refusal below is rendered under (den-hoag-gayc U1a). gen-graph's
+# `prefix` is the library name every refusal below is rendered under. gen-graph's
 # own callers apply this file with `"gen-graph"`; a published copy of this same module, reached over
-# `published.key`, lets another library (gen-scope, den-hoag-gayc U1b) apply it with its own name. It
+# `published.key`, lets another library (gen-scope) apply it with its own name. It
 # is one shared module bound differently at each call, not a second key former.
 { prelude }:
 prefix:
@@ -94,13 +94,13 @@ let
   # For a door whose body only hands the id to the caller's accessor, never to `genericClosure`'s
   # own key comparator: such a closure keys on `builtins.toJSON […]`, not on the raw id, so a
   # scalar id never reaches a native cross-type `<` there and `nodeKey` still
-  # refuses only the shapes that are never a node id (den-hoag-bkdkg C1), keeping every scalar. The
+  # refuses only the shapes that are never a node id, keeping every scalar. The
   # `genericClosure` doors that key on the raw id (`reachableFrom` and its siblings) do NOT use this
-  # guard: den-hoag-7gp66 OQ13 ruled (arm a, 2026-09-26) that a node id is a string, so their target
+  # guard: a ruling (2026-09-26) settled that a node id is a string, so their target
   # checks route through `identifier` above instead, and a scalar other than a string is refused
-  # there by name (den-hoag-3w9e7).
+  # there by name.
   # Callable is what Nix can apply: gen-prelude `isApplicable`, the fuelled `__functor` walk, the one
-  # definition every apply-only door in the roster asks (den-hoag-b6nyh). Carrying `__functor` is not
+  # definition every apply-only door in the roster asks. Carrying `__functor` is not
   # it: `{ __functor = _: 5; }` aborts when applied, and a self-returning one never answers.
   callable = prelude.isApplicable;
   # A refused value's kind, naming the bound where the walk exhausted it (gen-prelude).
@@ -110,7 +110,7 @@ let
   # message would abort in the act of refusing.
   renderId = id: if builtins.isString id then builtins.toJSON id else "<a ${builtins.typeOf id}>";
 
-  # ── ANY OTHER CALLER FUNCTION (den-hoag-pqp4z, widened by den-hoag-hekcx) ──
+  # ── ANY OTHER CALLER FUNCTION ──
   # `callableAt` is the door: it returns the function or refuses a non-callable by name. A surface
   # binds its result in a `let`, so the door is forced by the first application and never again.
   # `badResult` is the refusal a site throws when an applied result is not the type it reads; the
@@ -126,13 +126,13 @@ let
     surface: name: subject: want: v:
     throw (say surface "${name} ${subject} returned ${kindOf v}, not ${want}");
 
-  # The same text for caller DATA a constructor reads (den-hoag-ndte): a field, or an element
+  # The same text for caller DATA a constructor reads: a field, or an element
   # named by its position, that is not the shape the read needs.
   notA =
     surface: what: want: v:
     say surface "${what} is ${kindOf v}, not ${want}";
 
-  # ── THE PLAIN ACCESSOR'S RESULT IS A CLAIM TOO (den-hoag-0mqv1) ──
+  # ── THE PLAIN ACCESSOR'S RESULT IS A CLAIM TOO ──
   # A surface taking `{ edges, ... }` applies `edges` and reads its result as a list. Callability is
   # decided once per invocation, where the first application forces it (`edgesAccessor`); the
   # result is tested for being a list at each application, written out at the site, because a call

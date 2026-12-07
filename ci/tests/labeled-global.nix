@@ -4,7 +4,7 @@
 # Every global surface is NODE-SET-TOTAL and cannot work without a node set, so the labeled
 # record carries `nodes` beside `labeledEdges` and `forgetLabels` is the single sanctioned bridge:
 # the global half is reachable from a labeled record, by one definition. The record is written as
-# data (den-hoag-gayc U3).
+# data.
 #
 # What is assertable is the positive composition and the totality of the bridge, which is what
 # this file does.

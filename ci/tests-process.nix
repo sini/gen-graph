@@ -3,13 +3,13 @@
 #
 # ★ WHY A PROGRAM AND NOT A CHECK. A thunk or byte count is evidence only for the evaluator that
 # computed it. Inside a build sandbox that evaluator is a derivation input — one drvPath, one count,
-# in every CI column (den-hoag-jutgv). As `apps.<system>.tests-process` the cells call the
+# in every CI column. As `apps.<system>.tests-process` the cells call the
 # `nix-instantiate` on PATH, and gen-harness's `ci --tests-process` runs it in every column of
 # `evaluators.yml` (its `process plane (ci --tests-process)` step, keyed on this file's name),
 # refusing a program whose closure carries an evaluator — so none may enter it. Locally:
 #   nix develop ./ci --command ci --tests-process
 #
-# ★ THE CELLS: A HELD PARTIAL APPLICATION BUILDS ONE REVERSE INDEX (den-hoag-occ66). The reverse
+# ★ THE CELLS: A HELD PARTIAL APPLICATION BUILDS ONE REVERSE INDEX. The reverse
 # doors bind their Θ(n + E) index at the ACCESSOR application, so `concatMap (dependentsOf acc)
 # seeds` builds one index for every seed, and the multi-seed cone grows linearly in the entries.
 # Bound per target, the same read built one index per seed and grew quadratically. With t_e the

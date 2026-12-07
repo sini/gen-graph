@@ -1,5 +1,5 @@
-# A NON-STRING TARGET IS REFUSED BEFORE THE CLOSURE COMPARES IT (den-hoag-3w9e7, den-hoag-7gp66
-# OQ13 arm a, ADR-0025 item 1). The genericClosure doors made every target of an `edges` result a
+# A NON-STRING TARGET IS REFUSED BEFORE THE CLOSURE COMPARES IT
+# (ADR-0025 item 1). The genericClosure doors made every target of an `edges` result a
 # closure key, and the closure's comparison of two differently-typed keys with a string aborts past
 # `builtins.tryEval`. They now send such a target through `identifier`: a set, list, function or
 # null was already refused this way; OQ13's reading (a node id is a string) closes the scalar
@@ -43,8 +43,8 @@ let
       c = { };
     }) "a";
   };
-  # Every shape `identifier` refuses a target for: the 4 non-scalar shapes (den-hoag-3w9e7) plus the
-  # 3 scalars OQ13 closed (den-hoag-7gp66 arm a) — everything but a string.
+  # Every shape `identifier` refuses a target for: the 4 non-scalar shapes plus the
+  # 3 scalars the node-id ruling closed — everything but a string.
   notAString = {
     set = { };
     list = [ ];

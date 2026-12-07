@@ -1,4 +1,4 @@
-# P2 (den-hoag-7gp66, spec §p2.5): what the door table (`doors.nix`) cannot say by construction.
+# P2: what the door table (`doors.nix`) cannot say by construction.
 #
 # G3 — an options step forms a composition value. For every options step whose option is
 # observable in its own result, the partially applied `f = door opts` (1) AGREES with the direct

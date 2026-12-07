@@ -15,7 +15,7 @@
 # file the reader cannot open. The walk therefore carries a prefix down from the root it was
 # handed, and every label it emits is a path relative to the repository root.
 #
-# AN EMPTINESS IS NOT EVIDENCE (den-hoag-m61n — ported from gen-scope's e4b7f40, the fullest
+# AN EMPTINESS IS NOT EVIDENCE (ported from gen-scope's e4b7f40, the fullest
 # composite of the sibling instances of this class). Three mechanisms stand between this
 # library and a silent nixpkgs tether — the walk that finds the files, the read that strips
 # their comments, and the token scan that judges them — and every one of them reports "clean"
@@ -157,7 +157,7 @@ let
   # reach for nixpkgs. Every gen-graph source but ONE carries it, and the exclusion is a module that
   # depends on nothing: `lib/key.nix` is the text key a caller's name is filed under, two `builtins`
   # bindings. `lib/traverse.nix` is the `genericClosure`-based BFS core written in `builtins`, and
-  # takes prelude for `door` alone (den-hoag-7gp66 P2); `lib/declared-edges.nix` is passed prelude
+  # takes prelude for `door` alone; `lib/declared-edges.nix` is passed prelude
   # and reads none of it since its doors went positional (P2).
   # That exclusion is what gives
   # the assertion its teeth: the expected

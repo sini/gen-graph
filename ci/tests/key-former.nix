@@ -1,4 +1,4 @@
-# THE KEY FORMER REFUSES A NON-STRING BY THE DOOR'S NAME (den-hoag-2m5iy, ADR-0025 item 1). A
+# THE KEY FORMER REFUSES A NON-STRING BY THE DOOR'S NAME (ADR-0025 item 1). A
 # non-string where a door KEYS an attribute set used to meet Nix's own type error, which escapes
 # `builtins.tryEval`; `attrKey`, `keyedAttrs` and the inline formers now refuse it by name. The
 # message cells live on `testsError` (`key-former-refusal`). This file holds the two things an error

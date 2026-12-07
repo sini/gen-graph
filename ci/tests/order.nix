@@ -228,7 +228,7 @@ in
       });
       expected = false;
     };
-    # SEEDED RED (den-hoag-qbs7): an undeclared `before` name used to be silently
+    # SEEDED RED: an undeclared `before` name used to be silently
     # DROPPED rather than refused — the asymmetric twin of the `after` case above, and
     # the one the shipped guard missed. Two phases: on the pre-fix code this returns
     # `[ "a" ]` (ghost's non-existent constraint vanishes) instead of throwing.
@@ -273,7 +273,7 @@ in
       expected = true;
     };
 
-    # ── phaseOrder CHANGE DETECTOR — explicitly NON-NORMATIVE (den-hoag-uqc84 / O2) ──
+    # ── phaseOrder CHANGE DETECTOR — explicitly NON-NORMATIVE ──
     # This is not a contract assertion: nz21 (2026-08-19) ruled the specific min-key
     # permutation NOT NORMATIVE, and this cell re-baselines, deliberately, at the ADR-0009
     # default flip — that is the cell working, not the cell breaking. Its only job is to go
@@ -702,7 +702,7 @@ in
       ];
     };
 
-    # den-hoag-1509's remaining oracle limb: `discrim` must not just be argued to
+    # The remaining oracle limb: `discrim` must not just be argued to
     # discriminate a reordering, it must be DEMONSTRATED to — a deliberately-reordering
     # construction disagreeing with `topoOrder`'s answer, in the same run the case above
     # shows the real answer is correct. `tailAppend` is the construction the shape's own
@@ -997,7 +997,7 @@ in
     };
     # LIVE CONTROL for the refusal arm: a well-formed call in the same run is NOT caught,
     # so `didThrow` is discriminating and not merely always-true.
-    # ── THE GRAPH RECORD IS OPEN (den-hoag-4308w) ──
+    # ── THE GRAPH RECORD IS OPEN ──
     # A gen-product pgraph is an accessor record carrying `parent`, `nodeData` and `product`
     # beside `nodes` and `edges`. That width is lawful, and both doors order the record as it
     # stands without reading the extra fields. `chain` itself is the control, in the same cell.
@@ -1354,7 +1354,7 @@ in
         ];
       };
     };
-    # ── permutation independence is SCOPED, not unconditional (den-hoag-uqc84 / O1) ──
+    # ── permutation independence is SCOPED, not unconditional ──
     # `lib/order.nix`'s theory sentence — a frozen tie-break key makes the ordering a pure
     # function of the node SET rather than the input permutation — holds ONLY while
     # `lessThan` is a strict total order on distinct keys, the precondition M1 points that
@@ -1404,7 +1404,7 @@ in
           doorDefaultAgrees = true;
         };
       };
-    # ── the heap-root/sorted-array agreement is SCOPED too (den-hoag-panvb) ──
+    # ── the heap-root/sorted-array agreement is SCOPED too ──
     # The sibling of the claim above, in the same file: `lib/order.nix` derives the emitted
     # order from "the pick is the heap's root, which IS the minimum key under `lessThan`",
     # concluding that the heap and a sorted array consumed by cursor agree element for
@@ -1494,7 +1494,7 @@ in
         "a"
       ];
     };
-    # ── the LEFTIST INVARIANT, pinned as its own subject (den-hoag-zvcwd) ──
+    # ── the LEFTIST INVARIANT, pinned as its own subject ──
     # `lib/order.nix`'s ready-set comment makes `rank l >= rank r` at every node the basis of the
     # Θ(n log m) cost claim, and nothing asserted it: disabling the `rl >= rr` rank test in
     # `mergeH` moved ZERO of the 619 cells the suite carried when that was measured.
@@ -1540,7 +1540,7 @@ in
           else
             import
               (builtins.toFile "order-heap.nix" (
-                # the region reads the door-checked comparator `lt` and its refusals (den-hoag-hekcx)
+                # the region reads the door-checked comparator `lt` and its refusals
                 "{ lessThan }:\nlet\nlt = lessThan;\nprelude.applicability = _: { verdict = false; head = null; };\nnotLessFn = _: _: throw \"not a function\";\nnotLessBool = _: _: _: throw \"not a bool\";\n"
                 + region
                 + "\nin\n{ inherit rankOf mergeH singleton insertAll; }\n"

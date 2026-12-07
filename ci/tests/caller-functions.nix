@@ -1,5 +1,5 @@
-# ── EVERY OTHER CALLER FUNCTION'S RESULT IS REFUSED WHERE IT IS READ (den-hoag-hekcx) ───────────
-# `edges` (den-hoag-0mqv1) and the retired query's functions (den-hoag-pqp4z) were the first two
+# ── EVERY OTHER CALLER FUNCTION'S RESULT IS REFUSED WHERE IT IS READ ────────────────────────────
+# `edges` and the retired query's functions were the first two
 # populations. The rest of the published surface applies `pred`, `prune`, `parent`, `succ`,
 # `lessThan`, `keyOf`, `key`, `expand`, `project`, `itemKey`, `step`, `refusal`, `scan`,
 # `isRegistered`, `childBearing`, `isNode` and `structuralAttributesOf`, and applies `nodeData`,
@@ -108,7 +108,7 @@ in
         ancestorsOf = surfaces.ancestorsOf lawful.ancestorsOf;
         materializeParents = surfaces.materializeParents lawful.materializeParents;
         # a scalar parent is carried, as `nodeKey` keeps every scalar where the body does not key it.
-        # ★ DEPENDS ON den-hoag-3w9e7's node-id ruling: if a node id is ruled a string, this arm
+        # ★ DEPENDS ON the node-id ruling: if a node id is ruled a string, this arm
         # narrows to a refusal, and its flip is that ruling landing, not a regression.
         materializeParentsScalar = surfaces.materializeParents (_: 1);
       };
@@ -161,8 +161,8 @@ in
         fixpoint = E;
       };
     };
-    # D1's gating oracle (den-hoag-hekcx P-D1): a lawful FUNCTOR as a binary caller function's
-    # PARTIAL result is applied, not refused. The function it reaches is applied (den-hoag-b6nyh);
+    # The gating oracle: a lawful FUNCTOR as a binary caller function's
+    # PARTIAL result is applied, not refused. The function it reaches is applied;
     # reverting to bare `isFunction h` (contact 1's literal text) refuses both arms below, even
     # though base answered them, which is the regression this cell exists to catch. The door's
     # order on the antichain is sorted before comparison: which order it picks is not the

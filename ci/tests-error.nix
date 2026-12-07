@@ -37,7 +37,7 @@
 }:
 let
   # gen-prelude's refusal text, composed with this library's own literal door, field and accepted
-  # set (den-hoag-7jltk): every assertion kept, none of gen-prelude's wording copied.
+  # set: every assertion kept, none of gen-prelude's wording copied.
   inherit (genPrelude) refusals;
   exactly = m: "^" + genPrelude.escapeRegex m + "$";
   inherit (genGraph) mkGraph coneRank;
@@ -443,10 +443,10 @@ in
         # ★ THE CEILING THE SUBSET GUARD ADDS. `differenceEdges` keys an attrset by the target
         # list's ELEMENTS, so `fixpoint`'s accumulator is an attrset of lists of STRINGS where the
         # cardinality test was total over attrsets of lists. This fixture got Nix's own type error
-        # until the key former refused a non-string by name (den-hoag-2m5iy); it is now a named,
+        # until the key former refused a non-string by name; it is now a named,
         # catchable refusal, and it names `differenceEdges`, the door whose former it reached. A
         # door called inside another keeps its own name; re-pinning it to `fixpoint` belongs to the
-        # door-name migration (den-hoag-7gp66, R6), and this cell reds the day that lands.
+        # door-name migration (R6), and this cell reds the day that lands.
         test-generic-fixpoint-non-string-edge-target-is-refused-by-name = {
           expr =
             genGraph.fixpoint
@@ -761,9 +761,9 @@ in
         };
       };
     };
-    # den-hoag-u9k7j: the key projection is GUARDED. `unsafeDiscardStringContext` coerces, so an
+    # The key projection is GUARDED. `unsafeDiscardStringContext` coerces, so an
     # unguarded key would admit a forged `outPath` set as the node "b" silently. It is refused, and
-    # since den-hoag-ndte by name and catchably, where it met a TypeError before.
+    # now by name and catchably, where it met a TypeError before.
     flake.testsError.context-node-names = {
       test-a-forged-endpoint-is-not-coerced-into-a-node = {
         expr =
@@ -784,7 +784,7 @@ in
       };
     };
 
-    # den-hoag-ndte: the construction family refuses malformed caller data by name. Catchability,
+    # The construction family refuses malformed caller data by name. Catchability,
     # and what the guards leave answering, is `ci/tests/construction.nix` over the same
     # constructions; these pin WHICH refusal, anchored. Each cell first evaluates the construction's
     # well-formed twin under `tryEval`: a build refusing everything would throw the pinned text for
@@ -850,7 +850,7 @@ in
         ) (builtins.attrNames F.refusals)
       );
 
-    # den-hoag-vq94z: a labeled graph's `labeledEdges` result is refused BY NAME where a surface
+    # A labeled graph's `labeledEdges` result is refused BY NAME where a surface
     # reads it. Where these cells assert a message, the unguarded read met interpreter text
     # (`expected a set but found a string`, `attribute 'label' missing`, …) or no error at all.
     # Catchability across every mode and surface is `ci/tests/labeled-door.nix`; these pin WHICH
@@ -963,7 +963,7 @@ in
           };
         };
 
-        # ── THE ACCESSOR ITSELF (den-hoag-g8lo's table: a door or a falsifier per input) ──
+        # ── THE ACCESSOR ITSELF (a door or a falsifier per input) ──
         test-an-accessor-that-is-not-a-function-is-refused-by-name = {
           expr = walk {
             nodes = [ "a" ];
@@ -1017,7 +1017,7 @@ in
         };
       };
 
-    # den-hoag-pqp4z: every other caller function's RESULT is refused by name where it is read,
+    # Every other caller function's RESULT is refused by name where it is read,
     # and a caller function that is not callable is refused at its surface's door. Catchability
     # across every mode is `ci/tests/caller-results.nix`; these pin WHICH refusal, anchored.
     flake.testsError.caller-results =
@@ -1068,7 +1068,7 @@ in
         };
       };
 
-    # THE IDENTIFIER DOORS (den-hoag-bkdkg, ADR-0025 item 1): a node VALUE where a door takes a node
+    # THE IDENTIFIER DOORS (ADR-0025 item 1): a node VALUE where a door takes a node
     # id is refused under THAT door's name. A door whose body keys the id says "a string"; a door
     # whose body only hands it to the accessor and `genericClosure` keeps every scalar and says so.
     # What the refusal must not change, and its catchability, are `tests/identifier-doors.nix`.
@@ -1120,7 +1120,7 @@ in
         );
       };
 
-    # THE KEY FORMER (den-hoag-2m5iy, ADR-0025 item 1): a non-string reaching a site that KEYS an
+    # THE KEY FORMER (ADR-0025 item 1): a non-string reaching a site that KEYS an
     # attribute set is refused under the door's name, where it used to meet Nix's uncatchable
     # "expected a string but found an integer". Catchability and the string controls are
     # `tests/key-former.nix`.
@@ -1178,7 +1178,7 @@ in
     # GRAPH record is an option left in the wrong place and is refused as such (G10). With two faults
     # each field names the first it meets: `order` and `cyclic` (the run's) meet the root first, then
     # edges in search order; the partition fields (the finisher's) scan edges in `nodes` order.
-    # A `nodes` that is not a list is refused by name, catchably, on every partition surface (den-hoag-n0euw):
+    # A `nodes` that is not a list is refused by name, catchably, on every partition surface:
     # `map` over it used to abort uncatchably (`expected a list but found a string`).
     flake.testsError.partition-nodes-not-a-list =
       let
@@ -1415,7 +1415,7 @@ in
             }) (g.edges id);
         };
         # surface -> the name its refusal carries, and the primitive it names after the message when
-        # it is reached through another door (R6, den-hoag-7gp66: `gen-graph.<door>: … (in <prim>)`)
+        # it is reached through another door (R6: `gen-graph.<door>: … (in <prim>)`)
         surfaces = {
           fbNode = {
             who = "fbNode";
@@ -1536,9 +1536,9 @@ in
         };
       };
 
-    # den-hoag-0mqv1: a plain accessor's `edges` result is refused by name where it is read. The
+    # A plain accessor's `edges` result is refused by name where it is read. The
     # surfaces pinned here are the ones whose text names themselves under any reading of which name
-    # a shared primitive's refusal carries (den-hoag-7gp66); `ci/tests/edges-results.nix` asserts the
+    # a shared primitive's refusal carries; `ci/tests/edges-results.nix` asserts the
     # rest refuse catchably.
     flake.testsError.edges-results =
       let
@@ -1636,7 +1636,7 @@ in
           };
         };
         # A functor whose `__functor` returns a non-function is not applicable (gen-prelude
-        # `isApplicable`, den-hoag-b6nyh): refused at the door, by name, where it aborted on application
+        # `isApplicable`): refused at the door, by name, where it aborted on application
         test-a-functor-returning-a-non-function-edges-is-refused-by-name = {
           expr = genGraph.reachableFrom (acc { __functor = _self: 1; }) "a";
           expectedError = {
@@ -1646,11 +1646,11 @@ in
         };
       };
 
-    # den-hoag-hekcx: every other caller function's result, its callability, and a binary function's
+    # Every other caller function's result, its callability, and a binary function's
     # first application are refused by name where the library applies them. Catchability is
     # `ci/tests/caller-functions.nix`, over the same constructions; these pin WHICH refusal, anchored.
-    # Not pinned, because the text depends on which name a shared core's refusal carries
-    # (den-hoag-7gp66): foldReach's `target` (reads `key`), `nodeRefFindings`' result (`mkNodeRef`),
+    # Not pinned, because the text depends on which name a shared core's refusal carries:
+    # foldReach's `target` (reads `key`), `nodeRefFindings`' result (`mkNodeRef`),
     # `mkProjectionFindings`' isNode result (`mkEndpointProjection`), `topoOrderKahn` (`topoOrder`),
     # and fromRegistry's `parent` result (read and refused downstream, by `ancestorsOf`).
     flake.testsError.caller-functions =
@@ -1735,7 +1735,7 @@ in
         test-nf-ancestorsOf =
           cell "ancestorsOf" "parent is a int, not a function returning a node id (a string) or null"
             (nf "ancestorsOf");
-        # ONE SOURCE (den-hoag-7jltk): `callableAt` throws exactly the published `notA` text;
+        # ONE SOURCE: `callableAt` throws exactly the published `notA` text;
         # the literal cell above pins its wording.
         test-nf-ancestorsOf-throws-the-published-refusal = {
           expr = builtins.deepSeq (nf "ancestorsOf") null;
@@ -1965,7 +1965,7 @@ in
         # FALSIFIERS, not doors. UNANCHORED, because the text is Nix's: the day a door covers one of
         # these inputs, its cell reds and says so.
         # A pattern formal is a function, and what it does with its argument is not decidable
-        # before applying it (den-hoag-g8lo).
+        # before applying it.
         test-a-pattern-formal-pred-aborts-in-the-callers-destructuring = {
           expr = G.select F.g ({ x }: true);
           expectedError = {
@@ -1973,7 +1973,7 @@ in
             msg = "called without required argument 'x'";
           };
         };
-        # A functor whose `__functor` returns a non-function is refused at the door (den-hoag-b6nyh).
+        # A functor whose `__functor` returns a non-function is refused at the door.
         test-a-functor-returning-a-non-function-is-refused-by-name = {
           expr = G.select F.g { __functor = _self: 1; };
           expectedError = {
@@ -1981,9 +1981,9 @@ in
             msg = "^gen-graph\\.select: pred is a set, not a function returning a bool$";
           };
         };
-        # The same at a BINARY caller-function's PARTIAL-RESULT position (den-hoag-hekcx P-D1): the
+        # The same at a BINARY caller-function's PARTIAL-RESULT position: the
         # first application returns a functor that reaches no function, so its head is null and it is
-        # refused by name before the second application (den-hoag-b6nyh).
+        # refused by name before the second application.
         test-a-functor-partial-returning-a-non-function-is-refused-by-name = {
           expr = G.selectEdges (_: { __functor = _s: 1; }) F.E;
           expectedError = {
@@ -1992,7 +1992,7 @@ in
           };
         };
         # `succ`'s element is checked for `{ key; }`, and a key that is never a node id is refused
-        # by the door's name before the closure compares it (den-hoag-3w9e7).
+        # by the door's name before the closure compares it.
         test-a-non-scalar-succ-key-is-refused-by-name = {
           expr = G.reachableVia (_: [ { key = { }; } ]) "a";
           expectedError = {
@@ -2002,9 +2002,9 @@ in
         };
       };
 
-    # ── THE ORDERING DOORS NAME THEMSELVES (den-hoag-4308w) ──
+    # ── THE ORDERING DOORS NAME THEMSELVES ──
     # `topoOrder` and `topoOrderKahn` are one binding, and a refusal from it names the door the
-    # caller invoked (den-hoag-7gp66, R6). The same refusal through the two doors is the pair:
+    # caller invoked (R6). The same refusal through the two doors is the pair:
     # each cell is the other's control that the name is read off the door, not written in.
     flake.testsError.topo-order-doors =
       let
@@ -2049,13 +2049,13 @@ in
         );
       };
 
-    # ── A CLOSURE TARGET THAT IS NEVER A NODE ID IS REFUSED BY NAME (den-hoag-3w9e7) ──
+    # ── A CLOSURE TARGET THAT IS NEVER A NODE ID IS REFUSED BY NAME ──
     # The genericClosure doors send a non-string target through `identifier` before the closure
     # compares it. A door reached through another keeps the inner door's name: `reachableWhere` and
     # `fromRegistryDown` walk with `reachableFrom`, `coScc` with `canReach`. `ci/tests/closure-targets.nix`
     # asserts the list, function, null and scalar-other-than-string targets refuse catchably too.
     #
-    # ★ THE SCALAR RESIDUE IS CLOSED. den-hoag-7gp66 OQ13 ruled (arm a, 2026-09-26) that a node id
+    # ★ THE SCALAR RESIDUE IS CLOSED. A ruling (2026-09-26) settled that a node id
     # is a string: an int, bool or float target is refused by name, the same as a set/list/function/
     # null target, and no longer reaches the closure at all. What were the `…-pending-OQ13` cells
     # (asserting the old `EvalError "cannot compare … with a string"` abort) are renamed below to
@@ -2097,7 +2097,7 @@ in
           }) "a";
         };
         # the name the refusal carries where it is not the surface's own; `prim` is the primitive a
-        # door reaches (R6, den-hoag-7gp66: `gen-graph.<door>: … (in <prim>)`)
+        # door reaches (R6: `gen-graph.<door>: … (in <prim>)`)
         door = {
           fromRegistryDown = "reachableFrom";
         };
@@ -2138,7 +2138,7 @@ in
         ) names
       );
 
-    # ── THE DOORS (den-hoag-7gp66 P1, then P2 — `prelude.door`) ──
+    # ── THE DOORS (`prelude.door`) ──
     # Every published step taking a record is a door: a RECORD step (open past its required set, R5)
     # or an OPTIONS step (closed). Each refusal names the door, the field and the accepted set; a
     # record step guarded by its options step (`optionsStep`, G10) names the option and that door.
@@ -2189,7 +2189,7 @@ in
         )
       );
 
-    # ── R6: A PRIMITIVE REACHED THROUGH A DOOR REFUSES UNDER THE DOOR'S NAME (den-hoag-7gp66 P1) ──
+    # ── R6: A PRIMITIVE REACHED THROUGH A DOOR REFUSES UNDER THE DOOR'S NAME ──
     # `gen-graph.<door>: … (in <primitive>)` (spec R6 construction; cell 5 is `cycles`). Each door is
     # driven on an accessor whose `edges` returns an int, or (`-on-a-target`) an int target, so the
     # primitive's own check refuses.
@@ -2223,7 +2223,7 @@ in
         )
       );
 
-    # den-hoag-b6nyh: a caller function is admitted by what Nix can apply (gen-prelude
+    # A caller function is admitted by what Nix can apply (gen-prelude
     # `isApplicable`, the fuelled `__functor` walk), at a `callableAt` door and at a per-application
     # partial result, whose reached head is what is applied. A functor Nix cannot apply is refused
     # by the door's name, catchably; one whose walk exhausts the bound is refused naming it; what Nix

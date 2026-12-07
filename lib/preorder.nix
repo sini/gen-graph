@@ -46,7 +46,7 @@ let
   # `genericClosure` is an unbounded C-level loop that does not grow the evaluator stack, so no
   # evaluator ceiling is reached by DFS depth, by fan-out, or by the length of an accumulator
   # chain — measured to 200,000 on a chain and a star and 402,000 on a 2,000-deep spine of
-  # 200-leaf nodes (den-hoag-2t0sj). With no ceiling there is no refusal to state (ADR-0032:
+  # 200-leaf nodes. With no ceiling there is no refusal to state (ADR-0032:
   # "owed where a real ceiling exists, and only there"), so the walks take no depth option: a
   # bounded walk over paths is `pathsBetween { maxDepth; }`.
   #
@@ -86,7 +86,7 @@ let
   # demand-generated (Kahn, the header), so the key domain is open.
   #
   # B = 32 is a constant, not a parameter: it moves only the constant factor. Measured on
-  # `expandPreorder` over a chain, 1k → 8k (den-hoag-2t0sj gate, T3), copies per doubling and
+  # `expandPreorder` over a chain, 1k → 8k, copies per doubling and
   # copies / calls at 8k: B=8 ×2.34–2.27, 75,595 / 358,135; B=32 ×2.33–2.26, 70,117 / 327,703;
   # B=64 ×2.28–2.23, 77,494 / 323,463; B=128 ×2.18–2.17, 101,049 / 321,579. 32 sits at the copy
   # minimum and on the call plateau.

@@ -131,7 +131,7 @@ let
   # where in-degree is bounded, and Θ(n²) on a complete DAG.
   # Much faster than `dependents` for single-target queries on large graphs.
   #
-  # ★ THE INDEX BINDS ABOVE `targetId` (den-hoag-occ66). It is a function of the accessor alone,
+  # ★ THE INDEX BINDS ABOVE `targetId`. It is a function of the accessor alone,
   # so `dependentsOf acc` held across K targets builds one index, where a binding under the target
   # built K: gen-memo's multi-seed sites and gen-merge's warm verdict, `concatMap (dependentsOf acc)
   # seeds`, were quadratic in the seeds for that reason alone. A single application costs what it
@@ -243,8 +243,8 @@ let
   # through UNCHANGED, the same way `overlay`/`nodes` does. They are ACCESSOR-RECORD fields (P2
   # rule 3, treatment C), read off the open record when it carries them and defaulted when it does
   # not, so a caller composing transpose over a bare `{ edges; nodes; }` accessor (no
-  # containment/data dimension in play) keeps working. P2 does not reshape this door (den-hoag-7gp66
-  # P2 L1: the row's options split would drop a carried `parent`/`nodeData` silently, so the row is
+  # containment/data dimension in play) keeps working. P2 does not reshape this door
+  # (the row's options split would drop a carried `parent`/`nodeData` silently, so the row is
   # held at its shape for a ruling); only its form changes, to a door over the open record.
   # The reversed edges' TARGETS are the forward map's keys, so a name carrying string context
   # comes back as its text; `directDependents` answers the same question with the original kept.

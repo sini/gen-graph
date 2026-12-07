@@ -14,8 +14,8 @@
 # The last line matters as much as the first: without it, a red late arm would prove only
 # that something in it is broken, not that the ORDER is what broke it.
 #
-# ★ THE LATE ARMS' NONZERO EXIT IS READ OFF ITS SIGNATURE, NOT JUST THE CODE (den-hoag-ceiling-
-# exitcode-blind-k7zcp). `lateCyclic`/`lateCycshort` used to accept ANY nonzero exit as the
+# ★ THE LATE ARMS' NONZERO EXIT IS READ OFF ITS SIGNATURE, NOT JUST THE CODE.
+# `lateCyclic`/`lateCycshort` used to accept ANY nonzero exit as the
 # reading — a process abort for an unrelated reason (bad file, bad argument) would have read
 # identically to the black-hole detector actually firing. `label` anchors on the evaluator's
 # own last `error:` line (gen-scope's engine-ceiling.sh / mint-forcing.sh capture+anchor

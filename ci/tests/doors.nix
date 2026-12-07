@@ -1,4 +1,4 @@
-# THE DOORS (den-hoag-7gp66 P1, then P2 — `prelude.door`): every published step taking a record is
+# THE DOORS (`prelude.door`): every published step taking a record is
 # a door, so a missing field, and an unknown one at a closed step, is a throw `tryEval` observes
 # rather than Nix's uncatchable arity abort. The message cells live on `testsError` (`door-refusals`,
 # `door-naming`); this file holds what an error cell cannot say — that the refusal is catchable,
@@ -60,7 +60,7 @@ let
     builtins.attrNames (optionDoors // F.options)
   );
   optionsOf = n: (optionDoors.${n} or F.options.${n}.door).__contract.optional;
-  # The record step a published nest reaches, past its positional nodes (den-hoag-ak8va).
+  # The record step a published nest reaches, past its positional nodes.
   recordNext = c: if c != null && c ? positional then recordNext c.next else c;
   flag =
     v: names:
@@ -161,7 +161,7 @@ in
         chained = 14;
       };
     };
-    # PARITY (den-hoag-ak8va, gate C1; gating): every chained door publishes its record step AS
+    # PARITY (gating): every chained door publishes its record step AS
     # DATA, `__contract.next` (past any positional nodes), and the nest,
     # read without application, equals the contract the record step answers with. `chained` is
     # the surface enumeration above, so a chain added later is covered without a new row.

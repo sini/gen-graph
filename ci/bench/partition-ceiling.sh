@@ -42,8 +42,8 @@
 # `nix-instantiate --eval --strict --json` with explicit `--arg`/`--argstr`, and every exit code
 # is read IMMEDIATELY — `$?` after a pipe reads the pipe's last stage and is a false green.
 #
-# ★ `abortControl` FIRING IS READ OFF ITS SIGNATURE, NOT JUST ITS EXIT CODE (den-hoag-ceiling-
-# exitcode-blind-k7zcp). A nonzero exit alone does not say the call-depth ceiling is what
+# ★ `abortControl` FIRING IS READ OFF ITS SIGNATURE, NOT JUST ITS EXIT CODE.
+# A nonzero exit alone does not say the call-depth ceiling is what
 # aborted the cell — a typo'd arm name aborts too, and a blind exit-code check would count
 # that as a fired control just the same. `label` anchors on the evaluator's own last `error:`
 # line (gen-scope's engine-ceiling.sh:34-36 capture+anchor pattern) and classifies it — CALLDEPTH

@@ -1,4 +1,4 @@
-# ── A PLAIN ACCESSOR'S RESULT IS REFUSED WHERE IT IS READ (den-hoag-0mqv1) ─────────────────────
+# ── A PLAIN ACCESSOR'S RESULT IS REFUSED WHERE IT IS READ ──────────────────────────────────────
 # Every surface taking `{ edges, ... }` applies `edges` and reads the result as a list. Unguarded, a
 # result that is not a list aborted past `tryEval` (`expected a list but found an integer`), an
 # `edges` that is not a function aborted on its first application, and `leaves` answered a

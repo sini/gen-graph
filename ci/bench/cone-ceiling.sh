@@ -13,8 +13,8 @@
 # `nix eval --file` is not usable: it does not auto-call a function-headed file. Every cell
 # is `nix-instantiate --eval --strict --json` with explicit `--arg`/`--argstr`.
 #
-# ★ THE CONTROL FIRING IS READ OFF ITS SIGNATURE, NOT JUST ITS EXIT CODE (den-hoag-ceiling-
-# exitcode-blind-k7zcp). A nonzero exit alone does not say the ceiling is what aborted the
+# ★ THE CONTROL FIRING IS READ OFF ITS SIGNATURE, NOT JUST ITS EXIT CODE.
+# A nonzero exit alone does not say the ceiling is what aborted the
 # cell — a typo'd arm name aborts too, with a different diagnosis, and a blind exit-code
 # check would absorb that into "controls fired" exactly like a real ceiling hit. `label`
 # anchors on the evaluator's own last `error:` line (per gen-scope's engine-ceiling.sh /
