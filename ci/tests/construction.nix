@@ -54,19 +54,19 @@ in
     };
 
     # Node-id-dependent: re-pin when the node-id ruling decides what a node id is
-    test-3w9e7-mkGraph-edges-pass-an-int-target-through = {
+    test-node-id-dependent-mkGraph-edges-pass-an-int-target-through = {
       expr = unkeyed.mkGraph-edges-to-int;
       expected = [ 42 ];
     };
-    test-3w9e7-mkGraph-parent-passes-an-int-through = {
+    test-node-id-dependent-mkGraph-parent-passes-an-int-through = {
       expr = unkeyed.mkGraph-parents-to-int;
       expected = 42;
     };
-    test-3w9e7-fromScan-derived-edges-carry-the-id-as-read = {
+    test-node-id-dependent-fromScan-derived-edges-carry-the-id-as-read = {
       expr = unkeyed.fromScan-derived-from-int;
       expected = [ 42 ];
     };
-    test-3w9e7-fromRegistry-edges-pass-an-int-target-through = {
+    test-node-id-dependent-fromRegistry-edges-pass-an-int-target-through = {
       expr = unkeyed.fromRegistry-target-int;
       expected = [ 42 ];
     };
