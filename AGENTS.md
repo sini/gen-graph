@@ -139,7 +139,7 @@ Entry: `inputs.gen-graph.lib` (flake). Root `default.nix` is a **function** — 
 
 **Labeled records** — `lib/edge-maps.nix` (`forgetLabels`, `labeledTranspose`), `lib/partition.nix` (`cyclicEdgesWhere`)
 
-A labeled record `{ labeledEdges; nodes; }` is written by hand, as data. Resolution over it — a label expression, witness paths, visibility, boundary marks — is gen-scope's `resolve` over an evaluated scope (ADR-0008). `query`, `regex`, `labeledFrom` and `boundedBy` are throwing tombstones naming the replacement (pinned by `root-surface-retired.*` on `testsError`); `series`, `layers`, `fixpoint`, `queryFold`, `queryArrivals` and the rank helpers are gone.
+A labeled record `{ labeledEdges; nodes; }` is written by hand, as data. Resolution over it — a label expression, witness paths, visibility, boundary marks — is gen-scope's `resolve` over an evaluated scope (ADR-0008). `query` (with its `series`, `layers` and `fixpoint` modes), `regex`, `labeledFrom`, `boundedBy`, `queryFold`, `queryArrivals` and the rank helpers are gone: none is a published name, and no tombstone stands in for one.
 
 | Export             | Signature                                                                                                                                                                                                                                                         |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
