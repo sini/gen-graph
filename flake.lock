@@ -2,11 +2,11 @@
   "nodes": {
     "gen-prelude": {
       "locked": {
-        "lastModified": 1796891705,
-        "narHash": "sha256-e6j94/vJA2DoEemWrAc7g6bi7K4z9K7tAwpEWbuxE2U=",
+        "lastModified": 1796997820,
+        "narHash": "sha256-5bhXJ1/dN2PsfdJN25keBH06f3xkzVGEd7tqsg3xSYo=",
         "owner": "sini",
         "repo": "gen-prelude",
-        "rev": "9de75f513dad151056bdbc8a290fd96913a49f7b",
+        "rev": "0eb5f8c0ee1c189d8f92b5bc77b52a75a1414bef",
         "type": "github"
       },
       "original": {
