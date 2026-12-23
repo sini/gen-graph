@@ -522,6 +522,55 @@ rec {
         [ s ];
   };
 
+  # ── SEVERAL PUSH SOURCES AND RULES AT ONE READER. `nodes` enumerates z before a, `lessThan` puts a
+  # first; r's first push rule fires at z, a and r itself, its second at a only (with a transform); its
+  # pull accepts y and r itself. So the received layer orders sources by `lessThan`, excludes the
+  # reader, and reads one source's rules in declaration order, and the pull excludes the reader. ──
+  crowd = {
+    nodes = [
+      "z"
+      "r"
+      "y"
+      "a"
+    ];
+    lessThan = lex;
+    parent = _: null;
+    group = _: "g";
+    decls =
+      _: s:
+      if s == "r" then
+        [
+          { push.fire = t: if t == "z" || t == "a" || t == "r" then (x: x == "r") else null; }
+          {
+            push = {
+              fire = t: if t == "a" then (x: x == "r") else null;
+              transform = _: x: "second(${x})";
+            };
+          }
+          {
+            pull = {
+              group = "all";
+              accepts = t: t == "y" || t == "r";
+            };
+          }
+        ]
+      else
+        [ ];
+    emits = _: [ ];
+    present = _: _: true;
+    raw =
+      s: _: _:
+      {
+        z = [ "z#0" ];
+        r = [ "r#0" ];
+        y = [ "y#0" ];
+        a = [ "a#0" ];
+      }
+      .${s};
+    inheritArgs = _: a: a;
+  };
+  crowdR = (oc crowd "ch").r;
+
   # ── DOMAIN REFUSALS, each beside its defect-free control. ──
   refusal = {
     lessThan = lex;

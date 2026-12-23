@@ -295,6 +295,43 @@ in
       expected = false;
     };
 
+    # ── SEVERAL PUSH SOURCES AND RULES AT ONE READER (the `crowd` fixture) ──
+    # Red under: received read in enumeration order (z#0 first); received not excluding the reader
+    # (r#0 appears); one source's push rules read in reverse (second(a#0) first).
+    test-received-orders-sources-by-lessThan = {
+      expr = F.crowdR.received;
+      expected = [
+        "a#0"
+        "second(a#0)"
+        "z#0"
+      ];
+    };
+    # Red under: received not excluding the reader.
+    test-received-excludes-the-reader = {
+      expr = builtins.filter (x: x == "r#0") F.crowdR.received;
+      expected = [ ];
+    };
+    # Red under: one source's push rules read in reverse.
+    test-received-reads-push-rules-in-declaration-order = {
+      expr = builtins.filter (x: x == "a#0" || x == "second(a#0)") F.crowdR.received;
+      expected = [
+        "a#0"
+        "second(a#0)"
+      ];
+    };
+    # Red under: a pull not excluding the reader (r#0 twice: its own base and the pull). The three
+    # received defects above red it too, through the received tail of the same read.
+    test-pull-excludes-the-reader = {
+      expr = F.crowdR.read { };
+      expected = [
+        "r#0"
+        "y#0"
+        "a#0"
+        "second(a#0)"
+        "z#0"
+      ];
+    };
+
     # ── DOMAIN REFUSALS: catchable, each beside its defect-free control ──
     # Red under: the bare `listToAttrs` (an uncatchable type error); the duplicate check dropped
     # (b reads `[a#0 a#0]`); the type arm of `parentOf` dropped (an uncatchable coercion); the
