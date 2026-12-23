@@ -9,6 +9,7 @@ let
   declaredEdges = import ./declared-edges.nix { inherit prelude; };
   endpoints = import ./endpoints.nix { inherit prelude; };
   order = import ./order.nix { inherit prelude; };
+  orderedContributions = import ./ordered-contributions.nix { inherit prelude; };
   partition = import ./partition.nix { inherit prelude; };
   preorder = import ./preorder.nix { inherit prelude; };
   # `threaded` is each file's R6 primitives by `who` (`key.nix`), and `cores` its doors' unchecked
@@ -28,6 +29,7 @@ in
   fixpoint = published fixpoint;
   global = published global;
   order = published order;
+  orderedContributions = published orderedContributions;
   partition = published partition;
   preorder = published preorder;
   registry = published registry;

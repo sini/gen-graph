@@ -119,6 +119,7 @@ let
     "mkProjectionFindings"
     "mkSpawnedNodeRef"
     "nodeRefFindings"
+    "orderedContributions"
     "pathsBetween"
     "phaseOrder"
     "reachableFrom"
@@ -155,7 +156,7 @@ in
 
     test-the-literal-surface-is-the-module-record = {
       expr = completeness;
-      expected = "complete: 72 names";
+      expected = "complete: 73 names";
     };
 
     # The check above runs in the suite and not at load because no caller can move a module's name

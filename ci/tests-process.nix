@@ -32,7 +32,7 @@
               pkgs.gnused
             ]
           }:$PATH
-          export cells=${./tests-process-cells.nix} libSrc=${../lib}
+          export cells=${./tests-process-cells.nix} ocCells=${./tests-process-ordered-cells.nix} libSrc=${../lib}
           export genPreludeSrc=${inputs.gen-prelude}
           TMPDIR=$(mktemp -d) out=$(mktemp)
           export TMPDIR out
@@ -125,9 +125,26 @@
           sized perapp
           linear thunks && die perapp "the control's thunks read linear ($c_thunks_8 / $c_thunks_16 / $c_thunks_32): the counter does not discriminate"
           linear bytes && die perapp "the control's bytes read linear ($c_bytes_8 / $c_bytes_16 / $c_bytes_32): the counter does not discriminate"
+          # orderedContributions' self-referential snapshot aborts with the evaluator's infinite
+          # recursion (no runner can catch it), beside the closed snapshot, which answers.
+          # The arms run through `evalArm`, over this file's cells in place of the counted ones; neither
+          # exports the stats, so neither carries the serial options.
+          ocArm() {
+            countedCells=$cells
+            cells=$ocCells
+            evalArm "$1"
+            cells=$countedCells
+          }
+          ocArm oc-cycle-control
+          [ "$rc" -eq 0 ] || die oc-cycle-control "expected exit 0, got $rc: $(cat "$TMPDIR/err")"
+          [ "$val" = "1" ] || die oc-cycle-control "expected value 1, got '$val'"
+          ocArm oc-cycle
+          [ "$rc" -ne 0 ] || die oc-cycle "expected the evaluation to abort, got exit 0 and '$val'"
+          grep -q "infinite recursion" "$TMPDIR/err" || die oc-cycle "expected an infinite-recursion abort, got exit $rc: $(cat "$TMPDIR/err")"
+          echo "oc-cycle: exit $rc, infinite recursion; control: exit 0, 1"
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "15" ] || die runner "expected 15 evaluations, ran $ran"
-          echo "tests-process: 15 cells, every exit read unpiped, every count read from its own process" > "$out"
+          [ "$ran" = "17" ] || die runner "expected 17 evaluations, ran $ran"
+          echo "tests-process: 17 cells, every exit read unpiped, every count read from its own process" > "$out"
         ''
         + ''
           cat "$out"

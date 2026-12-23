@@ -250,6 +250,34 @@ in
           "parent"
         ];
       };
+      orderedContributions = {
+        step = G.orderedContributions;
+        good = {
+          inherit (g) nodes;
+          lessThan = builtins.lessThan;
+          parent = _: null;
+          group = _: "g";
+          decls = _: _: [ ];
+          emits = _: [ ];
+          present = _: _: false;
+          raw =
+            _: _: _:
+            [ ];
+          inheritArgs = _: a: a;
+        };
+        drop = "lessThan";
+        required = [
+          "nodes"
+          "lessThan"
+          "parent"
+          "group"
+          "decls"
+          "emits"
+          "present"
+          "raw"
+          "inheritArgs"
+        ];
+      };
       select = {
         step = G.select;
         good = {
