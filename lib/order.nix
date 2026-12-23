@@ -705,7 +705,8 @@ let
   topoOrder = topoOrderDoor "topoOrder" true;
 
   # Cone-local producers-first rank: depth id = 1 + max(depth of in-cone producers).
-  # O(|cone| + edges_in_cone) via prelude.fix memoization; NOT whole-graph condensation.
+  # O(|cone| + edges_in_cone) via prelude.fix memoization, plus the outside nodes and edges its
+  # leaving edges reach (the gap walk below); NOT whole-graph condensation.
   # THE MECHANISM ON ITS OWN TERMS: longest-incoming-path topological rank over the cone —
   # depth = 1 + max over producers — restricted to a dependent cone. (cf. Tarjan 1983, *Data
   # Structures and Network Algorithms* — UNHELD, cite unverified: the recurrence is standard
@@ -789,26 +790,58 @@ let
       e = edgesAccessor "coneRank" accessor.edges;
       # The membership test is TOTAL: a target that cannot be tested for cone membership
       # refuses by name AT THE SITE that used to abort on it. Guarding the predicate rather
-      # than pre-scanning the edge lists is what keeps the accessor read where it already
-      # was — a `dangling`-shaped eager pass would be a THIRD call into a caller-supplied
-      # accessor that the driver and the memo map both read already — and it refuses
-      # exactly the targets the old spelling died on, no earlier and no later.
-      inConeProducers =
+      # than pre-scanning the edge lists keeps the accessor read to ONE call per cone node
+      # (`split` below), which the driver, the memo map and the gap walk share.
+      targetsOf =
         id:
-        builtins.filter
-          (
-            d:
-            if builtins.isString d then
-              coneSet ? ${toKey d}
-            else
-              throw "gen-graph.coneRank: edge target of type ${builtins.typeOf d} on node ${builtins.toJSON id} is not a string; cone membership needs a string target"
-          )
-          (
-            let
-              es = e id;
-            in
-            if builtins.isList es then es else throw (notEdgeList "coneRank" id es)
-          );
+        let
+          es = e id;
+        in
+        if builtins.isList es then es else throw (notEdgeList "coneRank" id es);
+      inCone =
+        id: d:
+        if builtins.isString d then
+          coneSet ? ${toKey d}
+        else
+          throw "gen-graph.coneRank: edge target of type ${builtins.typeOf d} on node ${builtins.toJSON id} is not a string; cone membership needs a string target";
+      # Each cone node's targets, read and split ONCE: `right` is its in-cone producers, which the
+      # driver and the memo map both read; `wrong` is where its edges leave the cone.
+      split = keyedAttrs "coneRank" cone (id: builtins.partition (inCone id) (targetsOf id));
+      inConeProducers = id: split.${toKey id}.right;
+
+      # ── THE GAP ──
+      # The rank counts direct in-cone producers, so it orders two members correctly only when every
+      # path between them stays in the cone. A path that leaves and comes back (a → x → b with x
+      # outside) is a dependency the recurrence cannot see, and the answer would put `a` beside or
+      # before `b`. So the edges that leave are followed, through outside nodes only, and a walk that
+      # meets a cone node again is a refusal. A cone no edge leaves walks nothing. Outside nodes are
+      # read through the accessor, the seeded convention `reachableFrom` keeps.
+      exits = builtins.concatMap (id: split.${id}.wrong) (builtins.attrNames coneSet);
+      outsideWalk =
+        if exits == [ ] then
+          [ ]
+        else
+          builtins.genericClosure {
+            startSet = map (key: { inherit key; }) exits;
+            operator =
+              { key }:
+              if coneSet ? ${toKey key} then
+                [ ]
+              else
+                map (d: { key = builtins.seq (inCone key d) d; }) (targetsOf key);
+          };
+      returns = builtins.filter ({ key }: coneSet ? ${toKey key}) outsideWalk;
+      gapMessage =
+        let
+          back = (builtins.head returns).key;
+          via =
+            (builtins.head (
+              builtins.filter (
+                { key }: !(coneSet ? ${toKey key}) && builtins.elem back (targetsOf key)
+              ) outsideWalk
+            )).key;
+        in
+        "gen-graph.coneRank: the cone has a gap: a cone node depends on ${builtins.toJSON back} through ${builtins.toJSON via}, which is not in the cone, so no order of the cone alone is known to be producers-first; add every node on a path between two cone nodes";
 
       # The driver ranges over the DISTINCT ids: the memo map is keyed by id, so a repeated
       # cone entry is one memo cell and one warming step, and ordering keys must be unique
@@ -831,7 +864,7 @@ let
 
       # prelude.fix binds `depth` once, so each node's depth is forced at most once
       # (a plain recursive `let` would re-expand shared producers, blowing up to
-      # exponential) — this is what delivers the O(|cone| + edges_in_cone) bound.
+      # exponential) — this is what delivers the recurrence's O(|cone| + edges_in_cone) bound.
       depth = prelude.fix (
         d:
         keyedAttrs "coneRank" cone (
@@ -868,6 +901,8 @@ let
       throw "gen-graph.coneRank: cone entry is a non-string key (type ${builtins.typeOf badId}); cone ids must be strings"
     else if !driver.ok then
       throw "gen-graph.coneRank: cyclic cone has no producers-first rank; cycles ${builtins.toJSON driver.cycles}"
+    else if returns != [ ] then
+      throw gapMessage
     else
       {
         inherit order;

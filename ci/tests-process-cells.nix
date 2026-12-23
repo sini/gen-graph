@@ -25,6 +25,13 @@
 # v0 → v1 → … → v(e−1) → v0 over an OPEN accessor, and `cycleThrough` from v0, whose answer is the
 # whole chain, length e. It reads the visited set's growth class (`tests-process.nix`).
 #
+# THE GAP WALK's arms, over an outside chain of n nodes o0 → … → o(n − 1) that never returns:
+#   tip       `coneRank` over one cone node whose edge leads to o0. The answer is 1.
+#   shared    `coneRank` over n cone nodes, each with that one edge, so a walk repeated for each cone
+#             node reads the quadratic class. The answer is n.
+#   perwalk   the live control on `shared`'s graph: `reachableFrom` once for each cone node, which
+#             walks the chain n times. The answer is n².
+#
 # Arms `seeded-<n>` and `seededtwice-<n>` count CALLS, not allocations: `seededFixpoint` closing the
 # n-node chain under the both-sided step, which prints STEP each time it is applied. The answer is
 # the closure's edge count, n(n − 1) / 2. `seededtwice` is the live control: its step applies itself
@@ -62,7 +69,16 @@ let
       i = builtins.fromJSON (builtins.substring 1 9 id);
     in
     [ (v (if i + 1 == e then 0 else i + 1)) ];
-  cone = xs: prelude.unique (seeds ++ prelude.concatMap xs seeds);
+  cone = xs: builtins.seq relation (prelude.unique (seeds ++ prelude.concatMap xs seeds));
+  # `top:<i>` are the cone nodes, `o<i>` the outside chain, each target list held once
+  outside = listToAttrs (
+    genList (i: {
+      name = "o${toString i}";
+      value = if i + 1 < e then [ "o${toString (i + 1)}" ] else [ ];
+    }) e
+  );
+  hanging.edges = id: outside.${id} or [ "o0" ];
+  tops = genList (i: "top:${toString i}") e;
   arms = {
     cone = cone (graph.dependentsOf acc);
     impact = cone (graph.impactOf acc);
@@ -74,6 +90,9 @@ let
     direct = cone (graph.directDependentsOf acc);
     perapp = cone (s: graph.dependentsOf acc s);
     through = graph.cycleThrough { edges = chain; } (v 0);
+    tip = (graph.coneRank hanging [ "top:0" ]).order;
+    shared = (graph.coneRank hanging tops).order;
+    perwalk = builtins.concatMap (graph.reachableFrom hanging) tops;
     seeded = closing stepped;
     seededtwice = closing (dF: r: builtins.seq (stepped dF r) (stepped dF r));
   };
@@ -99,7 +118,5 @@ let
 in
 if parsed == null || !(arms ? ${door}) then
   throw "tests-process-cells: no arm '${arm}'"
-else if door == "through" then
-  builtins.length (builtins.deepSeq arms.through arms.through)
 else
-  builtins.seq relation (builtins.length (builtins.deepSeq arms.${door} arms.${door}))
+  builtins.length (builtins.deepSeq arms.${door} arms.${door})

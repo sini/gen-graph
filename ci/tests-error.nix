@@ -287,6 +287,96 @@ in
           msg = "^gen-graph\\.coneRank: edge target of type list on node \"a\" is not a string; cone membership needs a string target$";
         };
       };
+      # A GAP: a path between two cone nodes through a node outside the cone. The refusal names the
+      # cone node it returns to and the outside node it returns from, which is the one to add.
+      test-conerank-gap-names-the-return-and-the-outside-node = {
+        expr =
+          (coneRank
+            {
+              edges =
+                id:
+                {
+                  a = [ "x" ];
+                  x = [ "b" ];
+                }
+                .${id} or [ ];
+            }
+            [
+              "a"
+              "b"
+            ]
+          ).order;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-graph\\.coneRank: the cone has a gap: a cone node depends on \"b\" through \"x\", which is not in the cone, so no order of the cone alone is known to be producers-first; add every node on a path between two cone nodes$";
+        };
+      };
+      test-conerank-long-gap-names-the-node-before-the-return = {
+        expr =
+          (coneRank
+            {
+              edges =
+                id:
+                {
+                  a = [ "x" ];
+                  x = [ "y" ];
+                  y = [ "b" ];
+                }
+                .${id} or [ ];
+            }
+            [
+              "a"
+              "b"
+            ]
+          ).depth;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-graph\\.coneRank: the cone has a gap: a cone node depends on \"b\" through \"y\", which is not in the cone, so no order of the cone alone is known to be producers-first; add every node on a path between two cone nodes$";
+        };
+      };
+      # A cone with a cycle and a gap keeps the cycle's refusal.
+      test-conerank-cycle-beside-a-gap-names-the-cycle = {
+        expr =
+          (coneRank
+            {
+              edges =
+                id:
+                {
+                  a = [
+                    "b"
+                    "x"
+                  ];
+                  b = [ "a" ];
+                  x = [ "b" ];
+                }
+                .${id} or [ ];
+            }
+            [
+              "a"
+              "b"
+            ]
+          ).order;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-graph\\.coneRank: cyclic cone has no producers-first rank; cycles .*$";
+        };
+      };
+      test-conerank-ill-typed-target-outside-the-cone-names-its-node = {
+        expr =
+          (coneRank {
+            edges =
+              id:
+              {
+                a = [ "x" ];
+                x = [ 42 ];
+              }
+              .${id} or [ ];
+          } [ "a" ]).order;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-graph\\.coneRank: edge target of type int on node \"x\" is not a string; cone membership needs a string target$";
+        };
+      };
       # LIVE CONTROL, same run: an acyclic cone through the same accessor does not refuse.
       # Without it, the cells above are consistent with a surface that refuses everything.
       # It is an `expected` cell in an `expectedError` output on purpose — the control has to
