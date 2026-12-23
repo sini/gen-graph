@@ -16,6 +16,13 @@
 # process's count at e entries, (t32 − t16) / (t16 − t8) must stay under 2.5, on thunks AND on
 # bytes (envs + list + sets + values): linear reads 2, quadratic 4. Measured on upstream Nix
 # 2.35.6, thunks: 2.00 with the binding at the accessor, 3.59 with it under the target.
+#
+# ★ THE CELL: `cycleThrough`'s OPEN-DOMAIN VISITED SET STAYS NEAR-LINEAR. On the back-edged chain
+# (`through-<e>`, every node pushed once) the process's `sets.elements` at e = 2048 over e = 1024
+# must stay under 2.8. The `levels` set copies Θ(e log(e/32)) values: 2.065 on Nix 2.36.0 and
+# Determinate 3.24.3, 2.046 on Lix 2.96.0. An attrset-`//` visited set copies Θ(e²): 3.560, 3.560
+# and 3.936. Calls and thunks do not separate the two (both ≈ 2 at any size), and below ~1024
+# Nix's `//` layering hides the copies, so the counter is elements and the sizes are these.
 { inputs, ... }:
 {
   perSystem =
@@ -125,9 +132,17 @@
           sized perapp
           linear thunks && die perapp "the control's thunks read linear ($c_thunks_8 / $c_thunks_16 / $c_thunks_32): the counter does not discriminate"
           linear bytes && die perapp "the control's bytes read linear ($c_bytes_8 / $c_bytes_16 / $c_bytes_32): the counter does not discriminate"
+          # cycleThrough's visited set: sets.elements at 2048 over 1024 < 2.8.
+          for e in 1024 2048; do
+            statsRun "through-$e" "$e"
+            nestedStat sets elements
+            eval "c_elements_$e=$stat"
+          done
+          echo "through: sets.elements $c_elements_1024 $c_elements_2048"
+          [ $((5 * c_elements_2048)) -lt $((14 * c_elements_1024)) ] || die through "sets.elements grow faster than e log e: $c_elements_1024 / $c_elements_2048 (a visited set that copies itself per insert)"
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "15" ] || die runner "expected 15 evaluations, ran $ran"
-          echo "tests-process: 15 cells, every exit read unpiped, every count read from its own process" > "$out"
+          [ "$ran" = "17" ] || die runner "expected 17 evaluations, ran $ran"
+          echo "tests-process: 17 cells, every exit read unpiped, every count read from its own process" > "$out"
         ''
         + ''
           cat "$out"

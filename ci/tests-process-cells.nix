@@ -20,6 +20,10 @@
 #   direct    directDependentsOf
 #   perapp    dependentsOf RE-APPLIED to the accessor per seed: the live control, whose index is
 #             built once per target by construction, so its counters must read the quadratic class.
+#
+# Arm `through-<e>`, e ∈ { 1024, 2048 }, is a different fixture: the back-edged chain
+# v0 → v1 → … → v(e−1) → v0 over an OPEN accessor, and `cycleThrough` from v0, whose answer is the
+# whole chain, length e. It reads the visited set's growth class (`tests-process.nix`).
 {
   arm,
   genPreludeSrc,
@@ -46,6 +50,13 @@ let
   };
   seeds = genList ent e;
   relation = builtins.deepSeq (map acc.edges acc.nodes) null;
+  v = i: "v${toString i}";
+  chain =
+    id:
+    let
+      i = builtins.fromJSON (builtins.substring 1 9 id);
+    in
+    [ (v (if i + 1 == e then 0 else i + 1)) ];
   cone = xs: prelude.unique (seeds ++ prelude.concatMap xs seeds);
   arms = {
     cone = cone (graph.dependentsOf acc);
@@ -57,9 +68,12 @@ let
       cone (s: f s (_: true));
     direct = cone (graph.directDependentsOf acc);
     perapp = cone (s: graph.dependentsOf acc s);
+    through = graph.cycleThrough { edges = chain; } (v 0);
   };
 in
 if parsed == null || !(arms ? ${door}) then
   throw "tests-process-cells: no arm '${arm}'"
+else if door == "through" then
+  builtins.length (builtins.deepSeq arms.through arms.through)
 else
   builtins.seq relation (builtins.length (builtins.deepSeq arms.${door} arms.${door}))

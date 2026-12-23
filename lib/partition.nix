@@ -917,8 +917,11 @@ let
   # key domain, `levels` (`lib/preorder.nix`), not `cyclePaths`' ordinal trie. One pass answers
   # both questions `selfReachable` and a witness would ask separately.
   #
-  # COST: Θ((|R| + m_R) · log |R|), R the nodes pushed before the search ends — at most `start`'s
-  # reachable cone. Iterated, so no depth ceiling and no cap option.
+  # COST: Θ((|R| + m_R) · log(|R|/32)), counted in `levels` probes and values copied, R the nodes
+  # pushed before the search ends — at most `start`'s reachable cone. Each edge read is one
+  # `levels.member` (a `catAttrs` over Θ(log(|R|/32)) levels); the inserts copy Θ(|R| log(|R|/32))
+  # values in amortised total. `ci --tests-process` pins the class on `sets.elements`. Iterated, so
+  # no depth ceiling and no cap option.
   cycleThrough =
     door
       {
