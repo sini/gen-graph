@@ -62,6 +62,9 @@ in
     topoOrder
     topoOrderKahn
     ;
+  inherit (modules.orderedContributions)
+    orderedContributions
+    ;
   inherit (modules.partition)
     condensation
     condensationOf

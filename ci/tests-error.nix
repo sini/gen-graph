@@ -2334,5 +2334,27 @@ in
           expected = builtins.genList (_: registry (_: _: [ "b" ])) 4;
         };
       };
+
+    # ── orderedContributions: THE DOMAIN REFUSALS, BY MESSAGE ──
+    # Each read below is refused by name under the door, catchably (`ci/tests/ordered-contributions.nix`
+    # asserts the catchability and each defect-free control). The type arm's text is `badResult`'s own
+    # rendering of the value's kind (`a int`), read off the landed file. Anchored at both ends.
+    flake.testsError.ordered-contributions-refusals =
+      let
+        F = import ./tests/_fixtures/ordered-contributions.nix { inherit genGraph; };
+        refused = expr: m: {
+          inherit expr;
+          expectedError = {
+            type = "ThrownError";
+            msg = exactly "gen-graph.orderedContributions: ${m}";
+          };
+        };
+      in
+      {
+        test-a-non-string-node-is-refused-by-name = refused (F.readOf F.nonString "a") "got int, expected a node identifier (a string)";
+        test-a-duplicated-node-is-refused-by-name = refused (F.readOf F.duplicated "b") "node \"a\" appears twice in nodes";
+        test-a-parent-of-the-wrong-type-is-refused-by-name = refused (F.readOf F.parentWrongType "a") "parent \"a\" returned a int, not a node id (a string) or null";
+        test-a-parent-outside-nodes-is-refused-by-name = refused (F.readOf F.parentForeign "a") "parent \"a\" returned \"ghost\", which is not in nodes";
+      };
   };
 }
