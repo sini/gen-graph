@@ -33,14 +33,15 @@ Entry: `inputs.gen-graph.lib` (flake). Root `default.nix` is a **function** — 
 
 **Lazy traversal** — `lib/traverse.nix` (pure builtins, no prelude; `genericClosure`-backed)
 
-| Export           | Signature                                                                                                |
-| ---------------- | -------------------------------------------------------------------------------------------------------- |
-| `reachableFrom`  | `{ edges } -> id -> [id]`                                                                                |
-| `reachableWhere` | `{ edges } -> id -> (id -> bool) -> [id]`                                                                |
-| `canReach`       | `{ edges } -> from -> to -> bool`                                                                        |
-| `selfReachable`  | `{ edges } -> id -> bool`                                                                                |
-| `ancestorsOf`    | `{ parent } -> id -> [id]` (no depth ceiling)                                                            |
-| `pathsBetween`   | `{ edges, maxDepth ? 2000 } -> from -> to -> [[id]]` (acyclic paths; refuses by name past the depth cap) |
+| Export           | Signature                                                                                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reachableFrom`  | `{ edges } -> id -> [id]`                                                                                                                                   |
+| `reachableWhere` | `{ edges } -> id -> (id -> bool) -> [id]`                                                                                                                   |
+| `canReach`       | `{ edges } -> from -> to -> bool`                                                                                                                           |
+| `selfReachable`  | `{ edges } -> id -> bool`                                                                                                                                   |
+| `cycleThrough`   | `{ edges } -> id -> null \| [id]` (first simple cycle through id in edges order; iterated, no depth cap; `lib/partition.nix`, sharing `cyclePaths`' search) |
+| `ancestorsOf`    | `{ parent } -> id -> [id]` (no depth ceiling)                                                                                                               |
+| `pathsBetween`   | `{ edges, maxDepth ? 2000 } -> from -> to -> [[id]]` (acyclic paths; refuses by name past the depth cap)                                                    |
 
 **Global analysis** (materializes internally) — `lib/global.nix`
 
@@ -268,7 +269,7 @@ nix eval --json .#lib --apply 'l: { top = builtins.attrNames l; fixtures = built
 Current output (verbatim):
 
 ```json
-{"fixtures":["attributed","chain","cyclic","diamond","disconnected","tree"],"labeledFixtures":["cyclic","poisoned","world"],"top":["ancestorsOf","canReach","closureClass","closureOf","coScc","compose","condensation","condensationClosure","condensationOf","coneRank","cyclePaths","cycles","cyclicEdgesWhere","declaredEdgesFindings","dependents","dependentsFrontier","dependentsOf","differenceEdges","directDependents","directDependentsOf","entryAfter","entryAnywhere","entryBefore","entryBetween","expandPreorder","fbNode","fbWork","field","fields","fixpoint","fixtures","foldPreorder","foldReach","forgetLabels","fromRegistry","fromScan","hoistEdges","impactOf","intersectEdges","isDeclaredEdges","isNodeRef","key","labeledFixtures","labeledTranspose","leaves","lowlink","materialize","materializeParents","mkDeclaredEdges","mkEndpointProjection","mkGraph","mkNodeRef","mkProjectionFindings","mkSpawnedNodeRef","nodeRefFindings","pathsBetween","phaseOrder","reachableFrom","reachableVia","reachableWhere","refName","roots","seededFixpoint","select","selectEdges","selfReachable","selfReachableVia","topoOrder","topoOrderKahn","transitiveClosure","transitiveReduction","transpose","unionEdges"]}
+{"fixtures":["attributed","chain","cyclic","diamond","disconnected","tree"],"labeledFixtures":["cyclic","poisoned","world"],"top":["ancestorsOf","canReach","closureClass","closureOf","coScc","compose","condensation","condensationClosure","condensationOf","coneRank","cyclePaths","cycleThrough","cycles","cyclicEdgesWhere","declaredEdgesFindings","dependents","dependentsFrontier","dependentsOf","differenceEdges","directDependents","directDependentsOf","entryAfter","entryAnywhere","entryBefore","entryBetween","expandPreorder","fbNode","fbWork","field","fields","fixpoint","fixtures","foldPreorder","foldReach","forgetLabels","fromRegistry","fromScan","hoistEdges","impactOf","intersectEdges","isDeclaredEdges","isNodeRef","key","labeledFixtures","labeledTranspose","leaves","lowlink","materialize","materializeParents","mkDeclaredEdges","mkEndpointProjection","mkGraph","mkNodeRef","mkProjectionFindings","mkSpawnedNodeRef","nodeRefFindings","pathsBetween","phaseOrder","reachableFrom","reachableVia","reachableWhere","refName","roots","seededFixpoint","select","selectEdges","selfReachable","selfReachableVia","topoOrder","topoOrderKahn","transitiveClosure","transitiveReduction","transpose","unionEdges"]}
 ```
 
 **Checks.** Test-runner invocation (from the repo root; CI runs the same command with `working-directory: ci`, `.github/workflows/ci.yml:13,18`). ★ `nix flake check` covers `#tests` ONLY — the error-assertion cells are on a second output and need their own invocation:

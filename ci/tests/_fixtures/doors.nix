@@ -194,6 +194,7 @@ in
       reachableWhere = edgesOnly G.reachableWhere;
       canReach = edgesOnly G.canReach;
       selfReachable = edgesOnly G.selfReachable;
+      cycleThrough = edgesOnly G.cycleThrough;
       coScc = edgesOnly G.coScc;
       coneRank = edgesOnly G.coneRank;
       hoistEdges = accessor G.hoistEdges;

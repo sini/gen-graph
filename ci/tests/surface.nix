@@ -75,6 +75,7 @@ let
     "condensationOf"
     "coneRank"
     "cyclePaths"
+    "cycleThrough"
     "cycles"
     "cyclicEdgesWhere"
     "declaredEdgesFindings"

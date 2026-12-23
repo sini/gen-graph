@@ -62,6 +62,7 @@ let
     within
     ;
   traverse = import ./traverse.nix { inherit prelude; };
+  inherit ((import ./preorder.nix { inherit prelude; }).cores) levels;
   inherit (prelude) door;
   # An accessor record is R5's data record: open, its missing fields refused by name at the door's
   # application (P2 rule 3). Every arm's accessor is closed over `nodes` too, which the finisher
@@ -789,20 +790,20 @@ let
   # Johnson 1975, exponential in its output, and deliberately not provided.
   #
   # THE WITNESS is the walk a depth-first search from the component's smallest member `u` finds:
-  # take `u`'s first successor inside the component, `v`, then search from `v` for `u`, visiting
-  # successors in `edges` order and never a node twice, restricted to the component. It is the
-  # FIRST simple path from `v` to `u` in that order — the one `pathsBetween`'s enumeration yields
-  # first, which this surface used to read off it — because a node a depth-first search has
-  # finished without reaching `u` reaches `u` only through the search's current stack, so
-  # re-entering it along another simple path cannot find `u` either. Leaving the component
-  # cannot change the answer: a node outside it does not reach `u`. So the walk is the one this
-  # surface always returned, found in one pass over the component rather than by enumerating
-  # simple paths — which was exponential on a strongly connected random graph and refused any
-  # cycle longer than `pathsBetween`'s depth cap.
+  # search from `u` for `u`, visiting successors in `edges` order and never a node twice,
+  # restricted to the component. It is the FIRST simple path from `u` back to `u` in that order —
+  # the one `pathsBetween`'s enumeration yields first, which this surface used to read off it —
+  # because a node a depth-first search has finished without reaching `u` reaches `u` only through
+  # the search's current stack, so re-entering it along another simple path cannot find `u`
+  # either. Leaving the component cannot change the answer: a node outside it does not reach `u`.
+  # So the walk is the one this surface always returned, found in one pass over the component
+  # rather than by enumerating simple paths — which was exponential on a strongly connected random
+  # graph and refused any cycle longer than `pathsBetween`'s depth cap.
   #
   # ITERATED, as `lowlink` is: the search's stack is a cons list of frames and its visited set a
   # persistent trie over the component's ordinals, stepped by one `genericClosure` loop whose every
   # record is built by a strict constructor (ADR-0022). Θ((|C| + m_C) · log₈ |C|) per component.
+  # The search itself is `witnessOf`, shared with `cycleThrough`.
   cyclePaths = accessorDoor "cyclePaths" (
     accessor@{ edges, nodes, ... }:
     let
@@ -813,7 +814,6 @@ let
       witness =
         members:
         let
-          u = builtins.head (builtins.sort builtins.lessThan members);
           inC = keyedAttrs' members (_: true);
           ks = builtins.attrNames inC;
           ordOf = builtins.listToAttrs (
@@ -823,61 +823,129 @@ let
             }) (builtins.length ks)
           );
           inherit (trieOf (builtins.length ks)) empty get set;
-          succ = v: builtins.filter (w: inC ? ${toKey w}) (e v);
-          v0 = builtins.head (succ u);
-          frame =
-            v: es: i:
-            builtins.seq v (builtins.seq es (builtins.seq i { inherit v es i; }));
-          state =
-            key: vis: cs: done:
-            builtins.seq key (
-              builtins.seq vis (
-                builtins.seq cs (
-                  builtins.seq done {
-                    inherit
-                      key
-                      vis
-                      cs
-                      done
-                      ;
-                  }
-                )
-              )
-            );
-          step =
-            s:
-            let
-              f = s.cs.h;
-            in
-            if f.i < builtins.length f.es then
-              let
-                w = builtins.elemAt f.es f.i;
-                rest = cell (frame f.v f.es (f.i + 1)) s.cs.t;
-              in
-              if w == u then
-                state (s.key + 1) s.vis rest true
-              else if get s.vis ordOf.${toKey w} != 0 then
-                state (s.key + 1) s.vis rest false
-              else
-                state (s.key + 1) (set s.vis ordOf.${toKey w} 1) (cell (frame w (succ w) 0) rest) false
-            else
-              state (s.key + 1) s.vis s.cs.t false;
-          run = builtins.genericClosure {
-            startSet = [ (state 0 (set empty ordOf.${toKey v0} 1) (cell (frame v0 (succ v0) 0) null) false) ];
-            operator = s: if s.done then [ ] else [ (step s) ];
-          };
-          stack = conses (builtins.elemAt run (builtins.length run - 1)).cs;
-          depth = builtins.length stack;
         in
-        if v0 == u then
-          [ u ]
-        else
-          [ u ] ++ builtins.genList (i: (builtins.elemAt stack (depth - 1 - i)).c.h.v) depth;
+        witnessOf {
+          target = builtins.head (builtins.sort builtins.lessThan members);
+          succ = v: builtins.filter (w: inC ? ${toKey w}) (e v);
+          inherit empty;
+          has = vis: w: get vis ordOf.${toKey w} != 0;
+          add = vis: w: set vis ordOf.${toKey w} 1;
+        };
     in
     map witness (
       prelude.mapAttrsToList (_: g: g) (builtins.groupBy (k: toKey c.sccOf.${toKey k}) c.cyclic)
     )
   );
+
+  # THE SEARCH BOTH WITNESSES SHARE: a depth-first search from `target` for `target`, successors in
+  # `succ` order, every node pushed at most once (`empty`/`has`/`add`, the visited set). The result
+  # is the stack when an edge back to `target` is met, read bottom to top — `[ target v₁ … vₖ ]`,
+  # every consecutive pair an edge and `vₖ → target` — or `null` when the search exhausts, which
+  # is exactly when `target` does not reach itself. Only the successors of pushed nodes are read,
+  # each once, when the node is pushed. The visited set is the caller's: a trie over ordinals where
+  # the domain is closed (`cyclePaths`), the open-domain `levels` set where it is not
+  # (`cycleThrough`).
+  witnessOf =
+    {
+      target,
+      succ,
+      empty,
+      has,
+      add,
+    }:
+    let
+      frame =
+        v: es: i:
+        builtins.seq v (builtins.seq es (builtins.seq i { inherit v es i; }));
+      state =
+        key: vis: cs: done:
+        builtins.seq key (
+          builtins.seq vis (
+            builtins.seq cs (
+              builtins.seq done {
+                inherit
+                  key
+                  vis
+                  cs
+                  done
+                  ;
+              }
+            )
+          )
+        );
+      step =
+        s:
+        let
+          f = s.cs.h;
+        in
+        if f.i < builtins.length f.es then
+          let
+            w = builtins.elemAt f.es f.i;
+            rest = cell (frame f.v f.es (f.i + 1)) s.cs.t;
+          in
+          if w == target then
+            state (s.key + 1) s.vis rest true
+          else if has s.vis w then
+            state (s.key + 1) s.vis rest false
+          else
+            state (s.key + 1) (add s.vis w) (cell (frame w (succ w) 0) rest) false
+        else
+          state (s.key + 1) s.vis s.cs.t (s.cs.t == null);
+      run = builtins.genericClosure {
+        startSet = [ (state 0 empty (cell (frame target (succ target) 0) null) false) ];
+        operator = s: if s.done then [ ] else [ (step s) ];
+      };
+      last = builtins.elemAt run (builtins.length run - 1);
+      stack = conses last.cs;
+      depth = builtins.length stack;
+    in
+    if last.cs == null then
+      null
+    else
+      builtins.genList (i: (builtins.elemAt stack (depth - 1 - i)).c.h.v) depth;
+
+  # ── A CYCLE THROUGH A REQUESTED NODE ──
+  # `cycleThrough { edges, ... } start → null | [ start v₁ … vₖ ]`. `null` iff `start` does not
+  # reach itself; otherwise a simple cycle in `cyclePaths`' own form — it begins at `start`, every
+  # consecutive pair is an edge, and the last node has an edge back to `start` (a self-edge gives
+  # `[ start ]`). Of the simple cycles through `start` it is the FIRST in successor order, by the
+  # argument in `cyclePaths`' comment: `witnessOf` from `start`, unrestricted.
+  #
+  # The accessor is OPEN, as `selfReachable`'s is: no `nodes`, no partition and no closure of the
+  # accessor, so only the successors of nodes pushed before the search ends are read, and a node
+  # `start` does not reach is never asked for its edges. The visited set is therefore over an open
+  # key domain, `levels` (`lib/preorder.nix`), not `cyclePaths`' ordinal trie. One pass answers
+  # both questions `selfReachable` and a witness would ask separately.
+  #
+  # COST: Θ((|R| + m_R) · log |R|), R the nodes pushed before the search ends — at most `start`'s
+  # reachable cone. Iterated, so no depth ceiling and no cap option.
+  cycleThrough =
+    door
+      {
+        name = "gen-graph.cycleThrough";
+        required = [ "edges" ];
+        open = true;
+      }
+      (
+        { edges, ... }:
+        start:
+        let
+          e = edgesAccessor "cycleThrough" edges;
+          toKey = attrKey "cycleThrough";
+        in
+        builtins.seq (identifier "cycleThrough" start) (witnessOf {
+          target = start;
+          succ =
+            v:
+            let
+              es = e v;
+            in
+            if builtins.isList es then es else throw (notEdgeList "cycleThrough" v es);
+          inherit (levels) empty;
+          has = vis: w: levels.member vis (toKey w);
+          add = vis: w: levels.insert vis (toKey w);
+        })
+      );
 
   # ── THE FRONT DOOR ──
   # The default is the `lowlink` arm, reached through `lowlinkAs (within "condensation"
@@ -1009,6 +1077,7 @@ in
     condensationOf
     cycles
     cyclePaths
+    cycleThrough
     cyclicEdgesWhere
     fbNode
     fbWork

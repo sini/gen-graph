@@ -550,4 +550,8 @@ in
     expandPreorder
     foldReach
     ;
+  # The open-domain visited set, for `partition.nix`'s `cycleThrough`. Not published.
+  cores = {
+    inherit levels;
+  };
 }

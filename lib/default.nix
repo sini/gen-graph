@@ -66,6 +66,7 @@ in
     condensation
     condensationOf
     cyclePaths
+    cycleThrough
     cycles
     cyclicEdgesWhere
     fbNode

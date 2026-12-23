@@ -120,6 +120,7 @@ reachableFrom  : { edges, ... } → id → [id]
 reachableWhere : { edges, ... } → id → (id → bool) → [id]
 canReach       : { edges, ... } → id → id → bool
 selfReachable  : { edges, ... } → id → bool
+cycleThrough   : { edges, ... } → id → null | [id]
 ancestorsOf    : { parent, ... } → id → [id]
 pathsBetween   : { maxDepth ? 2000 } → { edges, ... } → id → id → [[id]]
 ```
@@ -161,6 +162,14 @@ graph.canReach g "database" "web"   # → false
 ```nix
 graph.selfReachable cyclicGraph "a"   # → true
 graph.selfReachable dagGraph "a"      # → false
+```
+
+**`cycleThrough g id`** — a cycle through `id`, or `null` when `id` does not reach itself. The cycle is in `cyclePaths`' form: it begins at `id`, every consecutive pair is an edge, and the last node has an edge back to `id` (a self-edge gives `[ id ]`). Of the simple cycles through `id` it is the first in `edges` order, found by one depth-first search from `id` that never visits a node twice. Only the edges of the nodes it pushes are read, so a node `id` does not reach is never asked; `Θ((\|R\| + m_R) · log \|R\|)` over the nodes R it visits, iterated, with no depth cap.
+
+```nix
+# a → b, b → [ a z ], z → b, dag → a
+graph.cycleThrough g "z"     # → [ "z" "b" ]
+graph.cycleThrough g "dag"   # → null   its cone holds a cycle, but not through it
 ```
 
 **`ancestorsOf g startId`** — walks `parent` links upward. Returns the chain from immediate parent to root. Cycle-safe: stops if a visited id is seen again. A `genericClosure` over the parent chain, so it has no depth ceiling (the ceiling row below) and takes no depth option. A bound on path depth is `pathsBetween { maxDepth = …; }`.
