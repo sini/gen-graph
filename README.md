@@ -1407,19 +1407,31 @@ genGraph.reachableFrom { edges = id: result.get id "imports"; } "host:igloo"
 
 ### Partitioning for Fleet Scale
 
-For 10,000+ node fleets, partition the graph by environment/datacenter before running global operations:
+A global operation answers for the graph it is given. Ask it about the whole graph. `cycles` is close to linear, Θ((n + m) · log₈ n), so splitting the graph saves little:
 
 ```nix
-# Instead of:
-graph.cycles { edges; nodes = ALL_10K_NODES; }  # O(10K × reachable) at bounded out-degree; Θ(n²) dense
-
-# Partition first:
-lib.concatMap (partition:
-  graph.cycles { inherit edges; nodes = partition; }
-) (partitionByEnvironment allNodes)  # 20 × O(500 × reachable) — and 20 × Θ((n/20)³) dense
+graph.cycles { inherit edges; nodes = allFleetNodes; }
 ```
 
-Cross-partition edges are rare in practice. The speed-up is shape-dependent: splitting into `k` partitions divides the `cycles` term by `k` where out-degree is bounded and by `k²` on a complete DAG, so `k = 20` predicts roughly 20× at the bounded end and 400× at the dense end. Those follow from the cost model above rather than from a benchmark — measure your own shape instead of assuming the top of the range.
+Querying parts and joining the answers is correct only when no edge crosses from one part to another. Passing the same `edges` with fewer `nodes` does not make a part. With `s1 → p1 → p2 → s2` split into `[ p1 p2 ]` and `[ s1 s2 ]`:
+
+- `cycles` refuses both parts by name, because each has an edge to a node it does not list.
+- `dependentsOf` and `roots` answer from the edges they can see. No part reports that `s1` depends on `s2`, and `s2` is listed as a root although `p2` depends on it.
+
+When a question really is about one part, check the whole graph first, then cut both fields:
+
+```nix
+# First: every edge of the whole graph names a listed node. This refuses a typo by name.
+checked = builtins.seq (graph.cycles g) g;
+
+# Then: cut the nodes and the edges together.
+part = checked // {
+  nodes = partNodes;
+  edges = id: builtins.filter (to: builtins.elem to partNodes) (checked.edges id);
+};
+```
+
+Cut `labeledEdges` the same way, testing each edge's `target`. The answers then describe the part and not the whole graph: a root of the part can have a dependent outside it, and a cycle that leaves the part is not seen.
 
 ## Testing
 
