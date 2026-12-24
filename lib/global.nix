@@ -341,17 +341,23 @@ let
   # This surface owes no cost claim of its own: there is no in-library caller to owe one to, and
   # no bench arm prices it. A caller probing many pairs re-materializes BOTH closures at every
   # pair, and wants `transitiveClosure` or a `condensation` record held once instead.
+  #
+  # Given `nodes`, it is `settled-walks.nix`'s: the two probes are combined, so either one settling
+  # `false` answers `false` even when the other cannot be settled.
   coScc = accessorDoor "coScc" [ "edges" ] (
-    { edges, ... }:
-    u: v:
-    builtins.seq (identifier "coScc" u) (
-      builtins.seq (identifier "coScc" v) (
-        let
-          canReach = traverse.threaded.canReach (within "coScc" "canReach") { inherit edges; };
-        in
-        (u == v) || (canReach u v && canReach v u)
+    args@{ edges, ... }:
+    if args ? nodes then
+      (import ./settled-walks.nix { inherit prelude; }).coScc edges args.nodes
+    else
+      u: v:
+      builtins.seq (identifier "coScc" u) (
+        builtins.seq (identifier "coScc" v) (
+          let
+            canReach = traverse.threaded.canReach (within "coScc" "canReach") { inherit edges; };
+          in
+          (u == v) || (canReach u v && canReach v u)
+        )
       )
-    )
   );
 
   # ── PARTITION ARM: THE CLOSURE CONSTRUCTION, PUBLISHED BY NAME ──
