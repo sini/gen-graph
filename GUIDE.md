@@ -121,7 +121,7 @@ That saving is **scoped to targets that dominate a sub-closure**. Asking a chain
 
 **`selfReachable`** answers "is this node in a cycle?" It checks whether the node appears in its own reachable set — i.e., whether following edges from it eventually leads back to it. This is the building block for `cycles`.
 
-Both are lazy in the same way as `reachableFrom` — they never enumerate `nodes`, only follow edges from the start point.
+Both are lazy in the same way as `reachableFrom` — they never enumerate `nodes`, only follow edges from the start point. Given a record that carries `nodes`, they read it once per application, as the set of names whose edges are known: a name it does not list is never asked for its edges, and an answer such a name could change refuses by name instead of reading as "no".
 
 ## Impact analysis: who depends on what?
 
@@ -230,7 +230,7 @@ twoHop = graph.compose {
 };
 ```
 
-This is the engine behind `transitiveClosure` — iterating `compose` to fixpoint computes all transitive edges. But it's also a public API: you might compose a "depends-on" graph with a "deployed-on" graph to find "what hardware does this service indirectly use?"
+Over `materialize`'s maps a name missing from `nodes` has a row that refuses, so the composed row whose path goes through it refuses rather than dropping the path. This is the engine behind `transitiveClosure` — iterating `compose` to fixpoint computes all transitive edges. But it's also a public API: you might compose a "depends-on" graph with a "deployed-on" graph to find "what hardware does this service indirectly use?"
 
 ## Filtering: select and selectEdges
 
