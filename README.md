@@ -115,7 +115,9 @@ Pass `prelude` explicitly to override it: `import ./path/to/gen-graph { prelude 
 
 These functions visit only the nodes they reach. They do not require `nodes`. Given a record that
 carries `nodes`, the forward walks below answer what the listed edges settle and refuse the rest by
-name: a name `nodes` does not list is never asked for its edges (*A name `nodes` does not list*).
+name: a name `nodes` does not list is never asked for its edges (*A name `nodes` does not list*). They first
+build the set of listed names, Θ(n) once per application to the record, so a caller asking many questions
+holds the application (`let reach = graph.canReach g; in …`) and pays it once.
 
 ```
 reachableFrom  : { edges, ... } → id → [id]
@@ -138,28 +140,28 @@ reachableVia     : (id → succ) → id → [id]
 selfReachableVia : (id → succ) → id → bool
 ```
 
-**`reachableFrom g startId`** — all nodes transitively reachable from `startId` via `edges`, excluding `startId` itself. C-level BFS via `builtins.genericClosure`.
+**`reachableFrom g startId`** — all nodes transitively reachable from `startId` via `edges`, excluding `startId` itself. C-level BFS via `builtins.genericClosure`. Given a record with `nodes`, the listed set costs Θ(n) once per application (`reachableFrom g`), never per question, so hold the application across questions.
 
 ```nix
 graph.reachableFrom g "web"
 # → [ "api" "cache" "database" ]
 ```
 
-**`reachableWhere g startId pred`** — `reachableFrom` filtered by `pred id`.
+**`reachableWhere g startId pred`** — `reachableFrom` filtered by `pred id`. Given a record with `nodes`, the listed set costs Θ(n) once per application (`reachableWhere g`), never per question, so hold the application across questions.
 
 ```nix
 graph.reachableWhere g "web" (id: lib.hasPrefix "cache" id)
 # → [ "cache" ]
 ```
 
-**`canReach g fromId toId`** — point query: can `fromId` transitively reach `toId`? The traversal **stops expanding at the target**, so it costs `Θ(Σ_{u ∈ visited} (1 + outdeg u))` over `reach fromId` **less the nodes `toId` dominates** — O(reachable) only where out-degree is **bounded**, Θ(n²) on a complete DAG. ★ **The win is scoped to targets that dominate a sub-closure**: on a chain walked from the tail a one-hop query is Θ(1) where the full walk was Θ(n), while on a complete digraph every node sits one hop from the source and the query stays Θ(n²) — `ci/bench/canreach-exit.nix` reads both regimes as a pair. The target still **enters** the closure whenever it is reachable, so the answer is unchanged; `builtins.any` short-circuits its scan of the finished list, not the traversal that built it.
+**`canReach g fromId toId`** — point query: can `fromId` transitively reach `toId`? The traversal **stops expanding at the target**, so it costs `Θ(Σ_{u ∈ visited} (1 + outdeg u))` over `reach fromId` **less the nodes `toId` dominates** — O(reachable) only where out-degree is **bounded**, Θ(n²) on a complete DAG. ★ **The win is scoped to targets that dominate a sub-closure**: on a chain walked from the tail a one-hop query is Θ(1) where the full walk was Θ(n) — for a record without `nodes`, or for a held application `canReach g`; an unheld application to a record with `nodes` first pays the listed set's Θ(n), while on a complete digraph every node sits one hop from the source and the query stays Θ(n²) — `ci/bench/canreach-exit.nix` reads both regimes as a pair. The target still **enters** the closure whenever it is reachable, so the answer is unchanged; `builtins.any` short-circuits its scan of the finished list, not the traversal that built it. Given a record with `nodes`, the listed set costs Θ(n) once per application (`canReach g`), never per question, so hold the application across questions.
 
 ```nix
 graph.canReach g "web" "database"   # → true
 graph.canReach g "database" "web"   # → false
 ```
 
-**`selfReachable g id`** — is `id` reachable from itself (i.e., in a cycle)? C-level BFS. Used internally by `cycles`.
+**`selfReachable g id`** — is `id` reachable from itself (i.e., in a cycle)? C-level BFS. Used internally by `cycles`. Given a record with `nodes`, the listed set costs Θ(n) once per application (`selfReachable g`), never per question, so hold the application across questions.
 
 ```nix
 graph.selfReachable cyclicGraph "a"   # → true
@@ -192,7 +194,7 @@ in map (graph.reachableVia succ) g.nodes           # …spend it n times
 
 Inside this library `cycles` and `fbNode` bind it and `dependentsOf` and `fbWork` deliberately do not — see their cost rows for the measurement each decision rests on.
 
-**`pathsBetween { maxDepth ? 2000; } g startId endId`** — all acyclic paths from `startId` to `endId`. Each path is a list of ids including both endpoints. The `maxDepth` option caps the path depth it will extend to (given on the accessor record it is refused as misplaced); see the ceiling row below.
+**`pathsBetween { maxDepth ? 2000; } g startId endId`** — all acyclic paths from `startId` to `endId`. Each path is a list of ids including both endpoints. The `maxDepth` option caps the path depth it will extend to (given on the accessor record it is refused as misplaced); see the ceiling row below. Given a record with `nodes`, the listed set costs Θ(n) once per application (`pathsBetween { } g`), never per question, so hold the application across questions.
 
 ```nix
 graph.pathsBetween { } g "a" "d"
@@ -375,7 +377,7 @@ rev = graph.transpose g;
 graph.reachableFrom rev "database"   # → nodes that depend on database
 ```
 
-**`coScc g u v`** — are `u` and `v` in the same strongly connected component? `canReach`-backed point query: true iff `u == v`, or each reaches the other. **Each probe stops expanding at its own target**, so it materializes its start's closure less the sub-closure that target dominates — and where the target dominates nothing, the whole of it. What is avoided is the whole-graph transitive closure and the dominated remainder, not the rest of the per-probe one.
+**`coScc g u v`** — are `u` and `v` in the same strongly connected component? `canReach`-backed point query: true iff `u == v`, or each reaches the other. **Each probe stops expanding at its own target**, so it materializes its start's closure less the sub-closure that target dominates — and where the target dominates nothing, the whole of it. What is avoided is the whole-graph transitive closure and the dominated remainder, not the rest of the per-probe one. Given a record with `nodes`, the listed set costs Θ(n) once per application (`coScc g`), never per question, so hold the application across questions.
 
 ★ **Export-only, and so is the probe underneath it.** Nothing in `lib/` calls `coScc` — the `condensationClosure` arm decides co-SCC from its own materialized closure, not through this name — and `coScc` is in turn the only caller of `canReach` in `lib/`. **So the two-probe cost is yours to price**, against your own call pattern: the library states the shape (below) but owes no figure on a surface it never calls, and no bench arm measures one. Probing many pairs re-materializes both closures every pair; hold `transitiveClosure` or a `condensation` record once instead.
 
