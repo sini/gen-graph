@@ -11,6 +11,7 @@ let
     keyedAttrs
     notEdgeList
     ;
+  inherit (import ./settled.nix { inherit prelude; }) missingFrom unsettled;
   # `who` is `within <door> "materialize"` when another door reaches it (R6, `key.nix`).
   materializeAs =
     who:
@@ -270,6 +271,9 @@ let
   # edge order. So the transpose is a function of the graph and not of when it was asked, and
   # `labeledTranspose (labeledTranspose g)` restores `g`'s edge relation with each node's out-edges
   # re-sorted into `nodes` order.
+  #
+  # A MISSING NAME REFUSES EVERY EDGE READ, its own included: it may point at any node, so no
+  # in-edge list is known to be whole. `nodes` still answers.
   labeledTranspose = labeledDoor "labeledTranspose" (
     graph@{
       labeledEdges,
@@ -288,15 +292,21 @@ let
           }) (edgesAt "labeledTranspose" graph from)
         ) nodes
       );
+      missing = missingFrom "labeledTranspose" nodes incoming;
+      m = builtins.head missing;
     in
     {
       inherit nodes;
       labeledEdges =
         id:
-        map (e: {
-          inherit (e) label;
-          target = e.from;
-        }) (incoming.${toKey id} or [ ]);
+        if missing == [ ] then
+          map (e: {
+            inherit (e) label;
+            target = e.from;
+          }) (incoming.${toKey id} or [ ])
+        else
+          unsettled "labeledTranspose" (builtins.head incoming.${m}).from m
+            "whether ${renderId m} points at ${renderId id}";
     }
   );
 in

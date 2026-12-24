@@ -26,6 +26,7 @@ let
     notEdgeList
     within
     ;
+  inherit (import ./settled.nix { inherit prelude; }) missingFrom unsettled;
   edgeMaps = import ./edge-maps.nix { inherit prelude; };
   fp = import ./fixpoint.nix { inherit prelude; };
   traverse = import ./traverse.nix { inherit prelude; };
@@ -87,6 +88,45 @@ let
     in
     builtins.mapAttrs (_: es: map (e: e.value) es) grouped;
 
+  # ── WHEN A REVERSE ANSWER IS SETTLED ──
+  # A missing name may lead to the target, and then so does every listed node that leads to that
+  # name. The answer is therefore certain exactly when each such node is already in it or is the
+  # target itself. The answer is about LISTED nodes: a missing name is never reported.
+  # `leading` holds those nodes as `{ key; missing; }`, each with one missing name it leads to.
+  _settled =
+    who: leading: targetId: answer:
+    let
+      inAnswer = keyedAttrs who answer (_: true);
+      open = builtins.filter (i: i.key != targetId && !(inAnswer ? ${attrKey who i.key})) leading;
+      first = builtins.head open;
+    in
+    if leading == [ ] || open == [ ] then
+      answer
+    else
+      unsettled who first.key first.missing
+        "whether ${renderId first.missing} leads to ${renderId targetId}";
+
+  # `leading`, walked over the reversed edges `rev` from every missing name at once.
+  _leadingTo =
+    who: missing: rev:
+    if missing == [ ] then
+      [ ]
+    else
+      builtins.filter (i: i.key != i.missing) (
+        builtins.genericClosure {
+          startSet = map (m: {
+            key = m;
+            missing = m;
+          }) missing;
+          operator =
+            i:
+            map (k: {
+              key = identifier who k;
+              inherit (i) missing;
+            }) (rev i.key);
+        }
+      );
+
   # Reverse reachability: who can reach targetId?
   # Uses full transitive closure + transpose, so it carries the CLOSURE-CLASS cost
   # shared with `condensationClosure` (super-quadratic on every shape measured;
@@ -112,10 +152,16 @@ let
       # than under the one it borrows the construction from (`fixpoint.nix`, `closureOf`).
       closure = fp.cores.closureOf "dependents" o args;
       reversed = _transposeMat "dependents" closure;
+      # a closure row already names every missing name its node leads to, so there is nothing to walk
+      leading = prelude.concatMap (missing: map (key: { inherit key missing; }) reversed.${missing}) (
+        missingFrom "dependents" nodes reversed
+      );
     in
     builtins.seq (identifier "dependents" targetId) (
-      builtins.sort builtins.lessThan (
-        builtins.filter (id: id != targetId) (reversed.${attrKey "dependents" targetId} or [ ])
+      _settled "dependents" leading targetId (
+        builtins.sort builtins.lessThan (
+          builtins.filter (id: id != targetId) (reversed.${attrKey "dependents" targetId} or [ ])
+        )
       )
     )
   );
@@ -161,11 +207,15 @@ let
       reverseIndex = _reverseIndex who { inherit edges nodes; };
       toKey = attrKey who;
       revEdges = id: reverseIndex.${toKey id} or [ ];
+      # bound here with the index, so a held application walks to the missing names once
+      leading = _leadingTo who (missingFrom who nodes reverseIndex) revEdges;
     in
     targetId:
     builtins.seq (identifier who targetId) (
-      builtins.sort builtins.lessThan (
-        traverse.threaded.reachableFrom "reachableFrom" { edges = revEdges; } targetId
+      _settled who leading targetId (
+        builtins.sort builtins.lessThan (
+          traverse.threaded.reachableFrom "reachableFrom" { edges = revEdges; } targetId
+        )
       )
     );
   dependentsOf = accessorDoor "dependentsOf" [
@@ -195,6 +245,7 @@ let
       reverseIndex = _reverseIndex "dependentsFrontier" { inherit edges nodes; };
       toKey = attrKey "dependentsFrontier";
       revOf = id: reverseIndex.${toKey id} or [ ];
+      missing = missingFrom "dependentsFrontier" nodes reverseIndex;
     in
     targetId: prune:
     let
@@ -202,35 +253,28 @@ let
         key = k;
       });
       pr = callableAt "dependentsFrontier" "prune" "a bool" prune;
-      seed0 =
+      expands =
+        id:
         let
-          b = pr targetId;
+          b = pr id;
         in
-        if !builtins.isBool b then
-          badResult "dependentsFrontier" "prune" (renderId targetId) "a bool" b
-        else if b then
-          revOf targetId
-        else
-          [ ];
+        if builtins.isBool b then b else badResult "dependentsFrontier" "prune" (renderId id) "a bool" b;
+      follow = id: if expands id then revOf id else [ ];
       reached = builtins.genericClosure {
-        startSet = keyed seed0;
-        operator =
-          item:
-          let
-            b = pr item.key;
-          in
-          if !builtins.isBool b then
-            badResult "dependentsFrontier" "prune" (renderId item.key) "a bool" b
-          else if b then
-            keyed (revOf item.key)
-          else
-            [ ];
+        startSet = keyed (follow targetId);
+        operator = item: keyed (follow item.key);
       };
     in
     builtins.seq (identifier "dependentsFrontier" targetId) (
-      builtins.sort builtins.lessThan (
-        builtins.filter (id: id != targetId) (map (item: item.key) reached)
-      )
+      # Stopped at the target, the answer is empty and no edge is read.
+      if !expands targetId then
+        [ ]
+      else
+        _settled "dependentsFrontier" (_leadingTo "dependentsFrontier" missing follow) targetId (
+          builtins.sort builtins.lessThan (
+            builtins.filter (id: id != targetId) (map (item: item.key) reached)
+          )
+        )
     )
   );
 
@@ -248,11 +292,16 @@ let
   # held at its shape for a ruling); only its form changes, to a door over the open record.
   # The reversed edges' TARGETS are the forward map's keys, so a name carrying string context
   # comes back as its text; `directDependents` answers the same question with the original kept.
+  # A missing name refuses every edge read, its own included: it may point at any node, so no
+  # reversed list is known to be whole. `nodes` still answers.
   transpose = accessorDoor "transpose" [
     "edges"
     "nodes"
-  ] transposeCore;
-  transposeCore =
+  ] (_transposeAs true);
+  # Unchecked: the partition arms reverse through it, and their finisher checks the domain.
+  transposeCore = _transposeAs false;
+  _transposeAs =
+    checked:
     args@{ edges, nodes, ... }:
     let
       parent = args.parent or (_id: null);
@@ -260,9 +309,16 @@ let
       mat = edgeMaps.threaded.materialize (within "transpose" "materialize") { inherit edges nodes; };
       rev = _transposeMat "transpose" mat;
       toKey = attrKey "transpose";
+      missing = if checked then missingFrom "transpose" nodes rev else [ ];
+      m = builtins.head missing;
     in
     {
-      edges = id: rev.${toKey id} or [ ];
+      edges =
+        id:
+        if missing == [ ] then
+          rev.${toKey id} or [ ]
+        else
+          unsettled "transpose" (builtins.head rev.${m}) m "whether ${renderId m} points at ${renderId id}";
       inherit nodes parent nodeData;
     };
 
@@ -372,6 +428,8 @@ let
 
   # DIRECT reverse-adjacency (full map) — the public face of _reverseIndex.
   # DIRECT (immediate dependents), in contrast to dependentsOf's TRANSITIVE closure.
+  # The question is which LISTED nodes name an id, and the listed edges settle that whatever a
+  # missing name leads to, so neither read refuses one.
   directDependents = accessorDoor "directDependents" [ "edges" "nodes" ] (
     { edges, nodes, ... }: _reverseIndex "directDependents" { inherit edges nodes; }
   );

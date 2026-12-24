@@ -8,6 +8,7 @@ let
     notEdgeList
     renderId
     ;
+  inherit (import ./settled.nix { inherit prelude; }) missingFrom unsettled;
   inherit (prelude) door;
   # An accessor record is R5's data record: open, its missing fields refused by name at the door's
   # application (P2 rule 3).
@@ -29,7 +30,7 @@ let
           map
             (t: {
               name = toKey t;
-              value = true;
+              value = id;
             })
             (
               let
@@ -39,8 +40,16 @@ let
             )
         ) nodes
       );
+      answer = builtins.sort builtins.lessThan (builtins.filter (id: !(allTargets ? ${toKey id})) nodes);
+      missing = missingFrom "roots" nodes allTargets;
+      m = builtins.head missing;
     in
-    builtins.sort builtins.lessThan (builtins.filter (id: !(allTargets ? ${toKey id})) nodes)
+    # A missing name can only take roots away, so an empty answer is settled.
+    if answer == [ ] || missing == [ ] then
+      answer
+    else
+      unsettled "roots" allTargets.${m} m
+        "whether ${renderId m} points at ${renderId (builtins.head answer)}"
   );
 
   leaves = accessorDoor "leaves" [ "edges" "nodes" ] (

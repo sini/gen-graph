@@ -2358,6 +2358,79 @@ in
         )
       );
 
+    # AN ANSWER A MISSING NAME LEAVES OPEN: the refusal names the door the caller applied, a listed
+    # node that leads to the missing name, and that name. The pattern holds those three and leaves
+    # the sentence free. Which answers are refused is `tests/settled-answers.nix`.
+    flake.testsError.settled-answers =
+      let
+        G = genGraph;
+        nodes = [
+          "a"
+          "b"
+          "c"
+        ];
+        graph = m: {
+          inherit nodes;
+          edges = id: m.${id} or [ ];
+          labeledEdges =
+            id:
+            map (target: {
+              label = "r";
+              inherit target;
+            }) (m.${id} or [ ]);
+        };
+        # the node that leads out is neither the first listed nor the one asked about
+        open = graph {
+          a = [ "b" ];
+          c = [ "x" ];
+        };
+        fork = graph {
+          a = [ "b" ];
+          c = [
+            "a"
+            "x"
+          ];
+        };
+        names = who: expr: {
+          expr = builtins.deepSeq expr true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "gen-graph\\.${who}: .*\"c\".*\"x\"";
+          };
+        };
+      in
+      {
+        test-dependentsOf-names-the-gap = names "dependentsOf" (G.dependentsOf open "b");
+        test-impactOf-names-the-gap = names "impactOf" (G.impactOf open "b");
+        test-dependents-names-the-gap = names "dependents" (G.dependents { } open "b");
+        test-dependentsFrontier-names-the-gap = names "dependentsFrontier" (
+          G.dependentsFrontier open "b" (_: true)
+        );
+        test-roots-names-the-gap = names "roots" (G.roots open);
+        test-transpose-names-the-gap = names "transpose" ((G.transpose open).edges "b");
+        test-labeledTranspose-names-the-gap = names "labeledTranspose" (
+          (G.labeledTranspose open).labeledEdges "b"
+        );
+        test-transitiveReduction-names-the-gap = names "transitiveReduction" (
+          (G.transitiveReduction { } fork).c
+        );
+        test-transitiveReduction-names-the-gap-in-its-own-row = names "transitiveReduction" (
+          (G.transitiveReduction { } open).x or [ ]
+        );
+      }
+      // builtins.listToAttrs (
+        builtins.concatMap (s: [
+          {
+            name = "test-closureOf-${s}-names-the-gap";
+            value = names s (G.closureOf s { } open).c;
+          }
+          {
+            name = "test-closureOf-${s}-names-the-gap-in-its-own-row";
+            value = names s ((G.closureOf s { } open).x or [ ]);
+          }
+        ]) G.closureClass
+      );
+
     # A caller function is admitted by what Nix can apply (gen-prelude
     # `isApplicable`, the fuelled `__functor` walk), at a `callableAt` door and at a per-application
     # partial result, whose reached head is what is applied. A functor Nix cannot apply is refused

@@ -326,7 +326,7 @@ gen-scope uses gen-graph's accessor pattern: gen-scope memoizes attribute evalua
 | `hoistEdges`          | `edges`, `nodes`    | Read the accessor once, for a caller spending many traversals |
 | `reachableVia`        | a hoisted accessor  | `reachableFrom` with the per-visit wrapping lifted out        |
 | `selfReachableVia`    | a hoisted accessor  | `selfReachable` with the per-visit wrapping lifted out        |
-| `cycles`              | `edges`, `nodes`    | Nodes in any cycle (per-node C-level BFS)                     |
+| `cycles`              | `edges`, `nodes`    | Nodes in any cycle, read off the `lowlink` partition          |
 | `dependents`          | `edges`, `nodes`    | Reverse reachability (full closure)                           |
 | `dependentsOf`        | `edges`, `nodes`    | Reverse reachability (single-target, efficient)               |
 | `impactOf`            | `edges`, `nodes`    | Alias for `dependentsOf`                                      |
@@ -373,7 +373,8 @@ graph.cycles { inherit edges; nodes = allFleetNodes; }
 Querying parts and joining the answers is correct only when no edge crosses from one part to another. Passing the same `edges` with fewer `nodes` does not make a part. With `s1 → p1 → p2 → s2` split into `[ p1 p2 ]` and `[ s1 s2 ]`:
 
 - `cycles` refuses both parts by name, because each has an edge to a node it does not list.
-- `dependentsOf` and `roots` answer from the edges they can see. No part reports that `s1` depends on `s2`, and `s2` is listed as a root although `p2` depends on it.
+- `dependentsOf` and `roots` refuse only what a missing name leaves open. In `[ s1 s2 ]`, `s1` leads to `p1`, which is not listed and may lead to `s2`, so both "what depends on `s2`?" and `roots` refuse and name `p1`. In `[ p1 p2 ]`, "what depends on `s2`?" still answers `p1` and `p2`.
+- No query can see an edge that *enters* a part. `[ s2 ]` alone has no edge out, so `roots` lists `s2` although `p2` depends on it.
 
 When a question really is about one part, check the whole graph first, then cut both fields:
 

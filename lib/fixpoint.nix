@@ -5,8 +5,10 @@ let
     badResult
     callableAt
     keyedAttrs
+    renderId
     within
     ;
+  inherit (import ./settled.nix { inherit prelude; }) unsettled;
 
   # An edge map is `{ from = [ to … ]; }`: a set whose values are lists. The value test is a primop
   # predicate, so it costs no lambda call; the key is found only on the refusal path.
@@ -426,11 +428,9 @@ let
   # nodes; }`, and `closureOf surface` is that surface's door. The cap once rode on the caller's
   # accessor record; given there now it is refused as misplaced (`optionsStep`), never silently
   # dropped back to the default.
-  closureCore =
-    surface: o:
-    { edges, nodes, ... }:
+  closureOver =
+    surface: o: mat:
     let
-      mat = edgeMaps.threaded.materialize (within surface "materialize") { inherit edges nodes; };
       square = composeAs (within surface "compose");
     in
     fixpointCore (
@@ -444,6 +444,39 @@ let
           "gen-graph: ${surface}: the graph's reachability diameter exceeds 2^${toString (cap - 1)}, the depth reached by the closure fixpoint's iteration cap of ${toString cap} under repeated squaring. The closure step is monotone on the subset order by construction, so an unconverged closure at the cap is depth and nothing else.";
       }
     ) (current: edgeMaps.unionEdges current (square current current)) mat;
+
+  matOf =
+    surface:
+    { edges, nodes, ... }:
+    edgeMaps.threaded.materialize (within surface "materialize") { inherit edges nodes; };
+
+  # Unchecked: its callers settle, or refuse, a missing name themselves.
+  closureCore =
+    surface: o: accessor:
+    closureOver surface o (matOf surface accessor);
+
+  # `rows`, as they stand when every target in `mat` is listed. Otherwise each row passes `check`,
+  # and each missing name gets a row that refuses: without one, `rows.${name} or [ ]` would read as
+  # "reaches nothing". The scan reads `mat`, never the accessor again.
+  settledRows =
+    surface: mat: rows: check:
+    let
+      toKey = attrKey surface;
+      isMissing = t: builtins.isString t && !(mat ? ${toKey t});
+      missing = builtins.listToAttrs (
+        builtins.concatMap (
+          from:
+          map (t: {
+            name = toKey t;
+            value = unsettled surface from t "what ${renderId t} reaches";
+          }) (builtins.filter isMissing mat.${from})
+        ) (builtins.attrNames mat)
+      );
+    in
+    if builtins.any (builtins.any isMissing) (builtins.attrValues mat) then
+      missing // prelude.mapAttrs (check isMissing) rows
+    else
+      rows;
 
   # The two doors every closure surface is: the options (`maxIter`), then the accessor record,
   # guarded against the options' own name.
@@ -471,18 +504,30 @@ let
   closureOf =
     surface:
     assert builtins.elem surface closureClass;
-    closureClassDoor surface (closureCore surface);
+    closureClassDoor surface (
+      o: accessor:
+      let
+        mat = matOf surface accessor;
+      in
+      settledRows surface mat (closureOver surface o mat) (
+        isMissing: from: targets:
+        let
+          open = builtins.filter isMissing targets;
+        in
+        if open == [ ] then
+          targets
+        else
+          unsettled surface from (builtins.head open) "what else ${renderId from} reaches"
+      )
+    );
 
   transitiveClosure = closureOf "transitiveClosure";
 
   transitiveReduction = closureClassDoor "transitiveReduction" (
-    o:
-    args@{ edges, nodes, ... }:
+    o: accessor:
     let
-      mat = edgeMaps.threaded.materialize (within "transitiveReduction" "materialize") {
-        inherit edges nodes;
-      };
-      closure = closureCore "transitiveReduction" o args;
+      mat = matOf "transitiveReduction" accessor;
+      closure = closureOver "transitiveReduction" o mat;
       toKey = attrKey "transitiveReduction";
       keyedAttrs' = keyedAttrs "transitiveReduction";
       redundant = prelude.mapAttrs (
@@ -503,8 +548,25 @@ let
           to: builtins.any (mid: mid != to && (closureSets.${toKey mid} or { }) ? ${toKey to}) targets
         ) targets
       ) mat;
+      reduced =
+        edgeMaps.threaded.differenceEdges (within "transitiveReduction" "differenceEdges") mat
+          redundant;
     in
-    edgeMaps.threaded.differenceEdges (within "transitiveReduction" "differenceEdges") mat redundant
+    # A kept edge to `t` is unsettled when ANOTHER direct target leads to a missing name, which may
+    # lead on to `t`. An edge already dropped stays dropped.
+    settledRows "transitiveReduction" mat reduced (
+      isMissing: from: kept:
+      let
+        beyond = mid: builtins.filter isMissing ([ mid ] ++ closure.${toKey mid} or [ ]);
+        open = builtins.filter (mid: builtins.any (t: t != mid) kept && beyond mid != [ ]) mat.${from};
+      in
+      if open == [ ] then
+        kept
+      else
+        unsettled "transitiveReduction" from (builtins.head (
+          beyond (builtins.head open)
+        )) "which edges of ${renderId from} are redundant"
+    )
   );
 in
 {
