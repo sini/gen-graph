@@ -25,8 +25,8 @@ let
   v = genGraph;
 
   # THE LITERAL AGAINST ITS MODULE RECORD. `lib/default.nix` publishes one
-  # `inherit (modules.<m>)` clause per module, so a name a module gains and no clause lists is
-  # unpublished silently, and a name listed under a module that lacks it fails only when demanded.
+  # `name = modules.<m>.name;` binding per export, so a name a module gains and no binding lists is
+  # unpublished silently, and a name read from a module that lacks it fails only when demanded.
   # This is the check a `//` chain over the modules would have made by construction, run here
   # rather than at every load. A name listed twice in the literal is the evaluator's own parse
   # error; a name two modules export is refused below, where the old chain resolved it last-wins.
@@ -52,7 +52,7 @@ let
   published = builtins.filter (n: !(builtins.elem n nonModule)) (builtins.attrNames v);
   missing = builtins.filter (n: !(v ? ${n})) owed;
   extra = builtins.filter (n: !(builtins.elem n owed)) published;
-  # Every published name forced: a name listed under a module that lacks it aborts here, naming it.
+  # Every published name forced: a name read from a module that lacks it aborts here, naming it.
   forced = builtins.foldl' (a: n: builtins.seq (builtins.tryEval v.${n}).success a) null published;
   completeness = builtins.seq forced (
     if duplicated != [ ] then
@@ -61,6 +61,23 @@ let
       throw "gen-graph surface: the literal surface and the module record disagree: missing ${builtins.toJSON missing}, extra ${builtins.toJSON extra}"
     else
       "complete: ${toString (builtins.length published)} names"
+  );
+
+  # WHICH FIELD EACH BINDING READS. A binding spells its name twice, so `leaves =
+  # modules.enumerate.roots;` publishes the right names over the wrong function, and Nix cannot
+  # compare two functions. So the literal is evaluated with `import` replaced: the module record
+  # holds each field's address, `"enumerate.leaves"`, in place of its value, and any other file is
+  # its base name. Nothing of the library but its name sets is evaluated. The cell reads addresses,
+  # never behaviour: a module that binds the wrong function to its own field passes here.
+  addresses = builtins.mapAttrs (m: builtins.mapAttrs (n: _: "${m}.${n}")) modules;
+  wired = builtins.scopedImport {
+    import = file: _: if baseNameOf file == "modules.nix" then addresses else baseNameOf file;
+  } ../../lib/default.nix { prelude = genPrelude; };
+  addressOf = builtins.listToAttrs (
+    map (o: {
+      name = o.n;
+      value = "${o.m}.${o.n}";
+    }) owners
   );
 
   pinned = [
@@ -160,7 +177,14 @@ in
       expected = "complete: 74 names";
     };
 
-    # The check above runs in the suite and not at load because no caller can move a module's name
+    test-each-export-reads-its-own-module-field = {
+      expr = wired;
+      expected = addressOf // {
+        key = "key.nix";
+      };
+    };
+
+    # The record check runs in the suite and not at load because no caller can move a module's name
     # set: every name set is the same with `prelude`, the only formal, bound to a throw. A module
     # that computed its names from the formal would red this cell.
     test-module-name-sets-read-no-formal = {
