@@ -93,8 +93,10 @@ in
         "c"
       ];
     };
+    # Without `nodes`, an id the accessor has no edges for walks to nothing. With them (`fixtures.chain`
+    # lists its nodes), "zzz" is an unlisted start and refuses: `tests-error.nix`, `settled-walks`.
     test-reachable-nonexistent = {
-      expr = reachableFrom fixtures.chain "zzz";
+      expr = reachableFrom { inherit (fixtures.chain) edges; } "zzz";
       expected = [ ];
     };
     test-reachable-where-filter = {

@@ -11,7 +11,7 @@ let
     keyedAttrs
     notEdgeList
     ;
-  inherit (import ./settled.nix { inherit prelude; }) missingFrom unsettled;
+  inherit (import ./settled.nix { inherit prelude; }) missingFrom unsettled withMissingRows;
   # `who` is `within <door> "materialize"` when another door reaches it (R6, `key.nix`).
   materializeAs =
     who:
@@ -38,10 +38,23 @@ let
       inherit required;
       open = true;
     };
-  materialize = accessorDoor "materialize" [
-    "edges"
-    "nodes"
-  ] (materializeAs "materialize");
+  # A target `nodes` does not list gets a row that refuses (`withMissingRows`), as the closure and
+  # reduction maps do: an absent row would read as "points at nothing", and `compose` would drop
+  # the path through it. Finding the missing names reads every row, so any row read forces the
+  # whole map. `threaded.materialize` stays unguarded: its callers find the missing names
+  # themselves (`fixpoint.nix`, `settledRows`).
+  materialize =
+    accessorDoor "materialize"
+      [
+        "edges"
+        "nodes"
+      ]
+      (
+        accessor:
+        withMissingRows "materialize" (materializeAs "materialize" accessor) (
+          t: "which names ${renderId t} points at"
+        )
+      );
 
   materializeParents = accessorDoor "materializeParents" [ "nodes" "parent" ] (
     { parent, nodes, ... }:

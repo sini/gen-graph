@@ -2431,6 +2431,102 @@ in
         ]) G.closureClass
       );
 
+    # THE FORWARD WALKS, GIVEN `nodes`: the refusal names the door the caller applied, a listed node
+    # that leads to the missing name, and that name; an unlisted start is named alone. Which answers
+    # are refused is `tests/settled-walks.nix`.
+    flake.testsError.settled-walks =
+      let
+        G = genGraph;
+        # web → apii (a typo), api → db; an accessor that throws for a name nobody listed
+        edges =
+          id:
+          if id == "zz" || id == "apii" then
+            throw "an unlisted name's edges were read"
+          else
+            {
+              web = [ "apii" ];
+              api = [ "db" ];
+            }
+            .${id} or [ ];
+        typo = {
+          nodes = [
+            "web"
+            "api"
+            "db"
+          ];
+          inherit edges;
+        };
+        # a → x (missing), b → a
+        ab = {
+          nodes = [
+            "a"
+            "b"
+          ];
+          edges =
+            id:
+            {
+              a = [ "x" ];
+              b = [ "a" ];
+            }
+            .${id} or [ ];
+        };
+        names = who: from: missing: expr: {
+          expr = builtins.deepSeq expr true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "gen-graph\\.${who}: \"${from}\" leads to \"${missing}\", which is not in `nodes`";
+          };
+        };
+        unlisted = who: expr: {
+          expr = builtins.deepSeq expr true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "gen-graph\\.${who}: \"zz\" is not in `nodes`";
+          };
+        };
+      in
+      {
+        test-canReach-names-the-gap = names "canReach" "web" "apii" (G.canReach typo "web" "db");
+        test-selfReachable-names-the-gap = names "selfReachable" "web" "apii" (G.selfReachable typo "web");
+        test-reachableFrom-names-the-gap = names "reachableFrom" "web" "apii" (G.reachableFrom typo "web");
+        # `pred` is never called on the refusal path, so its own throw for the missing name is not seen
+        test-reachableWhere-names-the-gap-before-pred = names "reachableWhere" "web" "apii" (
+          G.reachableWhere typo "web" (id: if id == "apii" then throw "pred was called" else true)
+        );
+        test-pathsBetween-names-the-gap = names "pathsBetween" "web" "apii" (
+          G.pathsBetween { } typo "web" "db"
+        );
+        test-coScc-names-the-gap = names "coScc" "a" "x" (G.coScc ab "a" "b");
+        test-materialize-names-the-gap-in-its-own-row = names "materialize" "web" "apii" (
+          (G.materialize typo).apii
+        );
+        test-compose-names-the-gap-through-the-row = names "materialize" "web" "apii" (
+          (G.compose {
+            first = G.materialize typo;
+            second = G.materialize typo;
+          }).web
+        );
+        # An unlisted start's edges are never asked: the refusal is the library's, not the accessor's.
+        test-canReach-names-an-unlisted-start = unlisted "canReach" (G.canReach typo "zz" "db");
+        test-selfReachable-names-an-unlisted-start = unlisted "selfReachable" (G.selfReachable typo "zz");
+        test-reachableFrom-names-an-unlisted-start = unlisted "reachableFrom" (G.reachableFrom typo "zz");
+        test-reachableWhere-names-an-unlisted-start = unlisted "reachableWhere" (
+          G.reachableWhere typo "zz" (_: true)
+        );
+        test-pathsBetween-names-an-unlisted-start = unlisted "pathsBetween" (
+          G.pathsBetween { } typo "zz" "db"
+        );
+        test-coScc-names-an-unlisted-start = unlisted "coScc" (G.coScc typo "zz" "web");
+        # a `mkGraph` record lists its nodes, so an id it does not list is an unlisted start
+        test-reachableFrom-names-an-unlisted-start-of-a-registry-graph = {
+          expr = builtins.deepSeq (G.reachableFrom G.fixtures.chain "zzz") true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "gen-graph\\.reachableFrom: \"zzz\" is not in `nodes`, so what \"zzz\" reaches is not known";
+          };
+        };
+      };
+
     # A caller function is admitted by what Nix can apply (gen-prelude
     # `isApplicable`, the fuelled `__functor` walk), at a `callableAt` door and at a per-application
     # partial result, whose reached head is what is applied. A functor Nix cannot apply is refused

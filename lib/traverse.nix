@@ -28,6 +28,13 @@
 #
 # The traversals are `builtins` alone; gen-prelude is taken for `door` only:
 # each published door is `door` over the unchecked core its sibling doors call.
+#
+# GIVEN `nodes`, THE FORWARD WALKS ARE `settled-walks.nix`'s. `reachableFrom`, `reachableWhere`,
+# `canReach`, `selfReachable` and `pathsBetween` (and `coScc`, `global.nix`) test the record once:
+# one that carries `nodes` goes to that file, imported inside the branch, which answers what the
+# listed edges settle and refuses the rest. A record without `nodes` pays one environment slot for
+# the test, builds nothing there, and keeps the walks written here. `ancestorsOf`, `hoistEdges`,
+# `reachableVia` and `selfReachableVia` take no such branch.
 { prelude }:
 let
   inherit (prelude) door;
@@ -78,49 +85,55 @@ let
   # `who` is `within <door> "reachableFrom"` when another door reaches it (R6, `key.nix`).
   reachableFromAs =
     who:
-    { edges, ... }:
-    startId:
-    builtins.seq (identifier who startId) (
-      let
-        e = edgesAccessor who edges;
-        target = id: if builtins.isString id then { key = id; } else { key = identifier who id; };
-        result = builtins.genericClosure {
-          startSet = map target (
-            let
-              es = e startId;
-            in
-            if builtins.isList es then es else throw (notEdgeList who startId es)
-          );
-          operator =
-            item:
-            map target (
+    args@{ edges, ... }:
+    if args ? nodes then
+      (import ./settled-walks.nix { inherit prelude; }).reachableFrom who edges args.nodes
+    else
+      startId:
+      builtins.seq (identifier who startId) (
+        let
+          e = edgesAccessor who edges;
+          target = id: if builtins.isString id then { key = id; } else { key = identifier who id; };
+          result = builtins.genericClosure {
+            startSet = map target (
               let
-                es = e item.key;
+                es = e startId;
               in
-              if builtins.isList es then es else throw (notEdgeList who item.key es)
+              if builtins.isList es then es else throw (notEdgeList who startId es)
             );
-        };
-      in
-      builtins.filter (id: id != startId) (map (r: r.key) result)
-    );
+            operator =
+              item:
+              map target (
+                let
+                  es = e item.key;
+                in
+                if builtins.isList es then es else throw (notEdgeList who item.key es)
+              );
+          };
+        in
+        builtins.filter (id: id != startId) (map (r: r.key) result)
+      );
   reachableFrom = accessorDoor "reachableFrom" [ "edges" ] (reachableFromAs "reachableFrom");
 
   # Follow edges transitively, filter results by predicate on id.
   reachableWhere = accessorDoor "reachableWhere" [ "edges" ] (
-    { edges, ... }:
-    startId: pred:
-    builtins.seq (identifier "reachableWhere" startId) (
-      let
-        p = callableAt "reachableWhere" "pred" "a bool" pred;
-      in
-      builtins.filter (
-        id:
+    args@{ edges, ... }:
+    if args ? nodes then
+      (import ./settled-walks.nix { inherit prelude; }).reachableWhere edges args.nodes
+    else
+      startId: pred:
+      builtins.seq (identifier "reachableWhere" startId) (
         let
-          b = p id;
+          p = callableAt "reachableWhere" "pred" "a bool" pred;
         in
-        if builtins.isBool b then b else badResult "reachableWhere" "pred" (renderId id) "a bool" b
-      ) (reachableFromAs (within "reachableWhere" "reachableFrom") { inherit edges; } startId)
-    )
+        builtins.filter (
+          id:
+          let
+            b = p id;
+          in
+          if builtins.isBool b then b else badResult "reachableWhere" "pred" (renderId id) "a bool" b
+        ) (reachableFromAs (within "reachableWhere" "reachableFrom") { inherit edges; } startId)
+      )
   );
 
   # Point query: can fromId reach toId? The operator STOPS EXPANDING AT THE TARGET, so the
@@ -152,68 +165,74 @@ let
   # `who` is `within <door> "canReach"` when another door reaches it (R6, `key.nix`).
   canReachAs =
     who:
-    { edges, ... }:
-    fromId: toId:
-    builtins.seq (identifier who fromId) (
-      builtins.seq (identifier who toId) (
-        let
-          e = edgesAccessor who edges;
-          target = id: if builtins.isString id then { key = id; } else { key = identifier who id; };
-        in
-        builtins.any (r: r.key == toId) (
-          builtins.genericClosure {
-            startSet = map target (
-              let
-                es = e fromId;
-              in
-              if builtins.isList es then es else throw (notEdgeList who fromId es)
-            );
-            operator =
-              item:
-              if item.key == toId then
-                [ ]
-              else
-                map target (
-                  let
-                    es = e item.key;
-                  in
-                  if builtins.isList es then es else throw (notEdgeList who item.key es)
-                );
-          }
+    args@{ edges, ... }:
+    if args ? nodes then
+      (import ./settled-walks.nix { inherit prelude; }).canReach who edges args.nodes
+    else
+      fromId: toId:
+      builtins.seq (identifier who fromId) (
+        builtins.seq (identifier who toId) (
+          let
+            e = edgesAccessor who edges;
+            target = id: if builtins.isString id then { key = id; } else { key = identifier who id; };
+          in
+          builtins.any (r: r.key == toId) (
+            builtins.genericClosure {
+              startSet = map target (
+                let
+                  es = e fromId;
+                in
+                if builtins.isList es then es else throw (notEdgeList who fromId es)
+              );
+              operator =
+                item:
+                if item.key == toId then
+                  [ ]
+                else
+                  map target (
+                    let
+                      es = e item.key;
+                    in
+                    if builtins.isList es then es else throw (notEdgeList who item.key es)
+                  );
+            }
+          )
         )
-      )
-    );
+      );
   canReach = accessorDoor "canReach" [ "edges" ] (canReachAs "canReach");
 
   # Is a node reachable from itself? (cycle detection for one node)
   # genericClosure naturally includes the start if it's in a cycle.
   selfReachable = accessorDoor "selfReachable" [ "edges" ] (
-    { edges, ... }:
-    id:
-    builtins.seq (identifier "selfReachable" id) (
-      let
-        e = edgesAccessor "selfReachable" edges;
-        target = t: if builtins.isString t then { key = t; } else { key = identifier "selfReachable" t; };
-      in
-      builtins.any (r: r.key == id) (
-        builtins.genericClosure {
-          startSet = map target (
-            let
-              es = e id;
-            in
-            if builtins.isList es then es else throw (notEdgeList "selfReachable" id es)
-          );
-          operator =
-            item:
-            map target (
+    args@{ edges, ... }:
+    if args ? nodes then
+      (import ./settled-walks.nix { inherit prelude; }).selfReachable edges args.nodes
+    else
+      id:
+      builtins.seq (identifier "selfReachable" id) (
+        let
+          e = edgesAccessor "selfReachable" edges;
+          target = t: if builtins.isString t then { key = t; } else { key = identifier "selfReachable" t; };
+        in
+        builtins.any (r: r.key == id) (
+          builtins.genericClosure {
+            startSet = map target (
               let
-                es = e item.key;
+                es = e id;
               in
-              if builtins.isList es then es else throw (notEdgeList "selfReachable" item.key es)
+              if builtins.isList es then es else throw (notEdgeList "selfReachable" id es)
             );
-        }
+            operator =
+              item:
+              map target (
+                let
+                  es = e item.key;
+                in
+                if builtins.isList es then es else throw (notEdgeList "selfReachable" item.key es)
+              );
+          }
+        )
       )
-    )
   );
 
   # Walk parent chain upward (with cycle protection).
@@ -294,40 +313,43 @@ let
   pathsRecord = door pathsRecordSpec;
   pathsCore =
     maxDepth:
-    { edges, ... }:
-    startId: endId:
-    let
-      e = edgesAccessor "pathsBetween" edges;
-      toKey = attrKey "pathsBetween";
-      dfs =
-        depth: visited: current:
-        if current == endId then
-          [ [ endId ] ]
-        else if visited ? ${toKey current} then
-          [ ]
-        # After both terminating checks: neither descends, so neither can reach the evaluator's ceiling, and refusing on one would change the
-        # answer for graphs that never approach the cap.
-        else if depth > maxDepth then
-          throw "gen-graph.pathsBetween: path depth exceeded the stated cap of ${toString maxDepth}. This DFS is self-recursive, so the evaluator's call depth is the length of the path being extended; past the evaluator's own max-call-depth the failure is an uncatchable abort, and this cap sits below it so the refusal arrives first and `builtins.tryEval` can observe it. Set the `maxDepth` option to match the stack the caller is itself nested in."
-        else
-          let
-            newVisited = visited // {
-              ${toKey current} = true;
-            };
-            targets = (
-              let
-                es = e current;
-              in
-              if builtins.isList es then es else throw (notEdgeList "pathsBetween" current es)
-            );
-          in
-          builtins.concatMap (
-            next: map (path: [ current ] ++ path) (dfs (depth + 1) newVisited next)
-          ) targets;
-    in
-    builtins.seq (identifier "pathsBetween" startId) (
-      builtins.seq (identifier "pathsBetween" endId) (dfs 1 { } startId)
-    );
+    args@{ edges, ... }:
+    if args ? nodes then
+      (import ./settled-walks.nix { inherit prelude; }).pathsBetween maxDepth edges args.nodes
+    else
+      startId: endId:
+      let
+        e = edgesAccessor "pathsBetween" edges;
+        toKey = attrKey "pathsBetween";
+        dfs =
+          depth: visited: current:
+          if current == endId then
+            [ [ endId ] ]
+          else if visited ? ${toKey current} then
+            [ ]
+          # After both terminating checks: neither descends, so neither can reach the evaluator's ceiling, and refusing on one would change the
+          # answer for graphs that never approach the cap.
+          else if depth > maxDepth then
+            (import ./settled-walks.nix { inherit prelude; }).depthExceeded maxDepth
+          else
+            let
+              newVisited = visited // {
+                ${toKey current} = true;
+              };
+              targets = (
+                let
+                  es = e current;
+                in
+                if builtins.isList es then es else throw (notEdgeList "pathsBetween" current es)
+              );
+            in
+            builtins.concatMap (
+              next: map (path: [ current ] ++ path) (dfs (depth + 1) newVisited next)
+            ) targets;
+      in
+      builtins.seq (identifier "pathsBetween" startId) (
+        builtins.seq (identifier "pathsBetween" endId) (dfs 1 { } startId)
+      );
 
   # ── THE AMORTIZED DUAL: WRAP ONCE, TRAVERSE MANY ──
   #

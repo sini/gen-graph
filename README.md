@@ -113,7 +113,9 @@ Pass `prelude` explicitly to override it: `import ./path/to/gen-graph { prelude 
 
 ### Traversal (lazy)
 
-These functions visit only the nodes they reach. They do not require `nodes`.
+These functions visit only the nodes they reach. They do not require `nodes`. Given a record that
+carries `nodes`, the forward walks below answer what the listed edges settle and refuse the rest by
+name: a name `nodes` does not list is never asked for its edges (*A name `nodes` does not list*).
 
 ```
 reachableFrom  : { edges, ... } → id → [id]
@@ -414,7 +416,7 @@ c.depth             # → 3
 
 **What the result carries.** The partition itself (`sccs`, `sccOf`, `condEdges`, plus `reps`/`bottomUp`/`members`) and one measure, `depth`. All plain data. Every arm returns the identical record on every graph (every closed accessor; the rest are refused, *Which accessors the partition takes*), and that is a property of the CONSTRUCTION rather than of the cells that check it: each arm computes a tag map and nothing else, then calls the one exported finisher, `condensationOf`. An arm that finished its own record would agree with its siblings only for as long as someone kept three copies in step. `condensationOf` takes an accessor and a tag map; its precondition is that the tag map is an SCC partition's, total on `nodes`, since any other map can induce a cyclic quotient — which the ordering pass refuses by name rather than answering.
 
-**Which accessors the partition takes.** Every surface built on the partition — the three arms, the door, `condensationClosure`, `cycles`, `cyclePaths` and `cyclicEdgesWhere` — takes a **closed** accessor only: every target `edges` returns is in `nodes`. An edge to a node outside `nodes` means `(nodes, edges)` is not a graph (Tarjan 1972 §2: E is a set of pairs of V), so it has no SCC partition to return. The domain is checked **once**, in the finisher every arm shares (`condensationOf`), and, for a rooted `lowlink`'s `order` and `cyclic` fields, which never force the finisher, by the run itself; so every surface refuses it by name and catchably, the way the ordering surfaces refuse a dangling target: `gen-graph.<arm>: edges "<id>" names a target outside `nodes\`\`. The name is the arm's — `fbNode`, `fbWork` or `lowlink`; `lowlink` for the door and for `cycles`, `cyclePaths` and `cyclicEdgesWhere`, which bind it; `condensationOf` for `condensationClosure`, which reaches the finisher by that name. The refusal holds **including where the off-node target lies on no cycle**, and it is attached to the whole record, so reading any one field (`sccOf` included) refuses. A `nodes` entry that is not a string is refused by name before any target is read (`gen-graph.<arm>: got int, expected a node identifier (a string)`). The line is **node-set-total versus seeded**, not partition versus not: a surface that returns a structure over `nodes` needs a graph on `nodes`, while a seeded walk (`reachableFrom`, `canReach`, `pathsBetween`) names no domain to close. `cycles` sits on that line — it enumerates `nodes`, and its answer is a per-node reachability predicate — and it is on the closed side because it is read off the partition, and because answering where `cyclePaths` (the same question plus a witness) refuses would state two domains for one family. The traversals keep the open convention stated under *Traversal (lazy)* (a target outside `nodes` still expands through the accessor).
+**Which accessors the partition takes.** Every surface built on the partition — the three arms, the door, `condensationClosure`, `cycles`, `cyclePaths` and `cyclicEdgesWhere` — takes a **closed** accessor only: every target `edges` returns is in `nodes`. An edge to a node outside `nodes` means `(nodes, edges)` is not a graph (Tarjan 1972 §2: E is a set of pairs of V), so it has no SCC partition to return. The domain is checked **once**, in the finisher every arm shares (`condensationOf`), and, for a rooted `lowlink`'s `order` and `cyclic` fields, which never force the finisher, by the run itself; so every surface refuses it by name and catchably, the way the ordering surfaces refuse a dangling target: `gen-graph.<arm>: edges "<id>" names a target outside `nodes\`\`. The name is the arm's — `fbNode`, `fbWork` or `lowlink`; `lowlink` for the door and for `cycles`, `cyclePaths` and `cyclicEdgesWhere`, which bind it; `condensationOf` for `condensationClosure`, which reaches the finisher by that name. The refusal holds **including where the off-node target lies on no cycle**, and it is attached to the whole record, so reading any one field (`sccOf` included) refuses. A `nodes` entry that is not a string is refused by name before any target is read (`gen-graph.<arm>: got int, expected a node identifier (a string)`). The line is **node-set-total versus seeded**, not partition versus not: a surface that returns a structure over `nodes` needs a graph on `nodes`, while a seeded walk (`reachableFrom`, `canReach`, `pathsBetween`) names no domain to close. `cycles` sits on that line — it enumerates `nodes`, and its answer is a per-node reachability predicate — and it is on the closed side because it is read off the partition, and because answering where `cyclePaths` (the same question plus a witness) refuses would state two domains for one family. The traversals keep the open convention stated under *Traversal (lazy)* for a record without `nodes` (a target outside `nodes` still expands through the accessor); given `nodes`, they refuse what a missing name leaves open rather than refusing the record (*A name `nodes` does not list*).
 
 **A name `nodes` does not list.** An edge can point at a name that is missing from `nodes`: a typo, or a node left out of the list. Nothing is known about where that name leads. The other queries over all of `nodes` refuse only the answers this leaves open, by name and catchably, and answer the rest: `` gen-graph.dependentsOf: "web" leads to "apii", which is not in `nodes`, so whether "apii" leads to "db" is not known ``.
 
@@ -426,14 +428,21 @@ c.depth             # → 3
 | `transitiveReduction`                                          | A row refuses when one of its edges might be redundant, because another direct target is, or leads to, a missing name. The missing name has a refusing row here too, so reading the whole map refuses.                                                                                                                                                 |
 | `roots`                                                        | Refuses, unless every listed node is already pointed at and the answer is empty.                                                                                                                                                                                                                                                                       |
 | `transpose`, `labeledTranspose`                                | Every edge read refuses, since the missing name may point at any node. `nodes` still answers.                                                                                                                                                                                                                                                          |
+| `canReach`, `selfReachable`                                    | Given `nodes`: `true` when the target is reached over listed edges, `false` when no missing name was reached, and otherwise refuses. A start that is not listed refuses: it may lead straight to the target.                                                                                                                                           |
+| `reachableFrom`, `reachableWhere`                              | Given `nodes`: refuses when a missing name is reached, and otherwise answers. `reachableWhere` refuses before calling `pred`, so it refuses even where `pred` would have rejected every missing name. A start that is not listed refuses.                                                                                                              |
+| `pathsBetween`                                                 | Given `nodes`: refuses when the walk would have to go through a missing name. A path may end on one, and `pathsBetween g x x` is `[ [ x ] ]` for any `x`. A start that is not listed otherwise refuses.                                                                                                                                                |
+| `coScc`                                                        | Given `nodes`: combines its two walks. Either one settling "cannot reach" answers `false`, both reaching answers `true`, and only otherwise does it refuse. So a name that is not listed refuses only when the other walk does not settle the answer.                                                                                                  |
+| `materialize`                                                  | Each missing name gets a row that refuses when it is read, so `compose` over two such maps refuses exactly the rows whose path goes through it. Finding the missing names reads every row, so reading any one row reads every node's edges (below).                                                                                                    |
 | the partition family                                           | Refuses any missing name (above).                                                                                                                                                                                                                                                                                                                      |
 
 Add the name to `nodes` and everything answers again. A name that is real and has no edges is listed the same way, with `edges` returning `[ ]` for it.
 
 What this does not cover:
 
-- `reachableFrom`, `reachableWhere`, `reachableVia`, `canReach`, `coScc`, `selfReachable`, `selfReachableVia`, `cycleThrough` and `pathsBetween` are given no `nodes`, so they cannot tell a typo from a real name without edges. A "yes" is sound for the edges given. A "no", or a list's end, is only as good as what `edges` says about names you did not list.
-- `compose` drops a path through a name that has no row in `second`.
+- `reachableFrom`, `reachableWhere`, `canReach`, `coScc`, `selfReachable` and `pathsBetween` given a record **without** `nodes` cannot tell a typo from a real name without edges, and keep their open walks. A "yes" is sound for the edges given. A "no", or a list's end, is only as good as what `edges` says about names you did not list.
+- Given `nodes`, those walks no longer ask the edge function about a name it does not list, so a "yes" that went through such a name (`a → x → b`, `x` unlisted, `edges` answering for `x`) refuses. List the name, or pass the record without `nodes`.
+- `reachableVia`, `selfReachableVia` and `cycleThrough` are given no `nodes`, so they cannot tell a typo from a real name without edges, and `hoistEdges` expands an unlisted target through the accessor. A "yes" is sound for the edges given. A "no", or a list's end, is only as good as what `edges` says about names you did not list.
+- `compose` over a map built by hand: an absent row means "no edges" there, so a path through a name without a row is dropped. Over `materialize`'s maps it refuses instead (above).
 - `coneRank` can give a wrong order when one member leads to another through a node outside the set it is given, whether or not that node is listed.
 - No query sees an edge that enters from a node nobody mentions.
 
@@ -855,7 +864,7 @@ materialize        : { edges, nodes, ... } → { id → [id] }
 materializeParents : { parent, nodes, ... } → { id → id }
 ```
 
-**`materialize g`** — builds an edge map `{ nodeId = [targetId ...]; }` for all nodes. Deduplicates each target list via `lib.unique`.
+**`materialize g`** — builds an edge map `{ nodeId = [targetId ...]; }` for all nodes. Deduplicates each target list via `lib.unique`. A target `nodes` does not list gets a row of its own that refuses when read (*A name `nodes` does not list*). ★ **That makes the map lazy as a whole, not per row**: its key set includes the missing names, so reading any one row reads every node's edges, and an edge function that throws for one node makes every row throw. The operators that force every row (`unionEdges`, `differenceEdges` in either order) refuse a map that carries such a row as a whole; `intersectEdges` and `compose` refuse only the rows they read.
 
 **`materializeParents g`** — builds `{ nodeId = parentId; }` for nodes where `parent id != null`. A `parent` result that is a set, a list or a function is refused by name; a scalar is carried as given.
 
@@ -891,6 +900,8 @@ closure = graph.fixpoint { } (current: graph.unionEdges current (graph.compose {
   second = (graph.materialize g);
 })) (graph.materialize g);
 ```
+
+Over a graph that may name a node missing from `nodes`, this example refuses as a whole: `materialize` gives the missing name a refusing row and `unionEdges` reads every row. `transitiveClosure` refuses only the rows that reach it.
 
 **`seededFixpoint { maxIter? } { seed, frontier, step }`** — semi-naive variant of `fixpoint`. Here `step` takes two arguments, `step frontier accumulator`, and is shown **only the current delta frontier** rather than the whole accumulator — so each iteration does work proportional to what changed, not to the full result. Newly produced facts join the accumulator and become the next frontier; it converges when the frontier empties. Throws past `maxIter` (default 1000).
 
@@ -930,6 +941,8 @@ closure = graph.seededFixpoint { } {
   };
 };
 ```
+
+The same holds here: with a name missing from `nodes`, the seed carries a refusing row and the run refuses as a whole, where `transitiveClosure` answers the settled rows.
 
 **`compose { first; second; }`** — relational composition of two edge maps. For each `a → b` in `first` and `b → c` in `second`, emits `a → c`. Composition is not commutative, so the two maps are one record whose field names carry the order.
 
@@ -1472,8 +1485,8 @@ nix flake check ./ci               # the batch gate, which covers ./ci#tests; un
 `_`-prefixed included — and the remedy is `git add` or a move. The unguarded forms read a
 git-filtered copy of the tree, so an untracked cell is silently absent and the run stays green.
 
-**769 tests** across **43 suites** in `./ci#tests`
-(`nix-unit --flake ./ci#tests` ⇒ `769/769 successful`) (`arms`, `caller-functions`, `caller-results`, `closure-targets`,
+**787 tests** across **44 suites** in `./ci#tests`
+(`nix-unit --flake ./ci#tests` ⇒ `787/787 successful`) (`arms`, `caller-functions`, `caller-results`, `closure-targets`,
 `construction`, `context-node-names`, `counted-runs`, `cycle-through`, `declared-edges`,
 `doors`, `edge-maps`, `edges-results`, `endpoints`, `entry`,
 `enumerate`, `fixpoint-tests`, `gen-ci-examples`, `global`, `hoist`,
@@ -1481,8 +1494,8 @@ git-filtered copy of the tree, so an untracked cell is silently absent and the r
 `labeled-global`, `labeled-transpose`, `order`, `order-contract-fence`, `order-front-door`,
 `ordered-contributions`, `p2-doors`, `partition`, `prelude-domain`, `preorder`,
 `purity`, `registry`, `repl`, `rooted-lowlink`, `scan`,
-`settled-answers`, `surface`, `topo`, `traverse`, `walks`),
-plus **467** in `./ci#testsError` (`nix-unit --flake ./ci#testsError` ⇒ `467/467 successful`)
+`settled-answers`, `settled-walks`, `surface`, `topo`, `traverse`, `walks`),
+plus **482** in `./ci#testsError` (`nix-unit --flake ./ci#testsError` ⇒ `482/482 successful`)
 — run under [nix-unit](https://github.com/nix-community/nix-unit) via
 the gen CI harness (`gen.lib.mkCi`). The `purity` suite asserts the library source stays
 nixpkgs-lib-free (gen-prelude only). `gen-ci-examples` is gen-harness's examples guard
