@@ -10,7 +10,64 @@ let
     transitiveReduction
     materialize
     ;
-  inherit (genGraph) fixtures mkGraph;
+  inherit (genGraph) fixtures mkGraph unionEdges;
+
+  # ── THE SEEDED CLOSURE CELLS' SHARED PARTS ──
+  # Edge maps as sets: `null` where the call refuses, targets sorted where it answers.
+  seededAnswer =
+    seed: frontier: step:
+    let
+      r = builtins.tryEval (
+        let
+          m = seededFixpoint { } { inherit seed frontier step; };
+        in
+        builtins.deepSeq m m
+      );
+    in
+    if r.success then lib.mapAttrs (_: builtins.sort builtins.lessThan) r.value else null;
+  joined =
+    first: second:
+    compose {
+      inherit first second;
+    };
+  bothSided = dF: acc: unionEdges (joined dF acc) (joined acc dF);
+  oneSided =
+    edges: dF: _acc:
+    joined dF edges;
+  # a rule that is not composition: the reverse of every accumulated edge
+  reversed =
+    _dF: acc:
+    builtins.zipAttrsWith (_: builtins.concatLists) (
+      builtins.concatMap (from: map (to: { ${to} = [ from ]; }) acc.${from}) (builtins.attrNames acc)
+    );
+  # a→b→c→d; the closure held before `c → d` arrived; the arrival; the closure after it
+  path4 = {
+    a = [ "b" ];
+    b = [ "c" ];
+    c = [ "d" ];
+  };
+  heldClosure = {
+    a = [
+      "b"
+      "c"
+    ];
+    b = [ "c" ];
+  };
+  arrival = {
+    c = [ "d" ];
+  };
+  path4Closure = {
+    a = [
+      "b"
+      "c"
+      "d"
+    ];
+    b = [
+      "c"
+      "d"
+    ];
+    c = [ "d" ];
+  };
 in
 {
   flake.tests.fixpoint-tests = {
@@ -502,6 +559,94 @@ in
           }
         )).success;
       expected = true;
+    };
+
+    # ── THE CLOSED HALF: A RESULT `step` STILL ADDS TO IS REFUSED ──
+    #
+    # Every step here is monotone, so the support half passes them all: each refusal below is the
+    # closed half's alone. The edges each names are asserted on `./ci#testsError`.
+    test-seeded-refuses-a-step-joining-the-frontier-only-with-itself = {
+      expr = seededAnswer (path4 // { d = [ "e" ]; }) (path4 // { d = [ "e" ]; }) (
+        dF: _acc: joined dF dF
+      );
+      expected = null;
+    };
+    test-seeded-refuses-an-edge-added-to-a-held-closure-by-a-one-sided-step = {
+      expr = seededAnswer heldClosure arrival (oneSided path4);
+      expected = null;
+    };
+    test-seeded-refuses-an-empty-frontier-over-an-unclosed-seed = {
+      expr = seededAnswer path4 { } bothSided;
+      expected = null;
+    };
+    # `step {} acc` is the whole square, so the frontier's first round would have closed it; an
+    # empty frontier has no first round.
+    test-seeded-refuses-an-empty-frontier-whose-step-reads-only-the-accumulator = {
+      expr = seededAnswer {
+        a = [ "b" ];
+        b = [ "c" ];
+      } { } (_dF: acc: joined acc acc);
+      expected = null;
+    };
+    test-seeded-refuses-an-empty-start-whose-step-derives-a-constant = {
+      expr = seededAnswer { } { } (_dF: _acc: { a = [ "b" ]; });
+      expected = null;
+    };
+    # `compose R R` is empty here, so a check that composed the result instead of applying the
+    # caller's step would return it.
+    test-seeded-refuses-an-unclosed-seed-under-a-rule-that-is-not-composition = {
+      expr = seededAnswer { a = [ "b" ]; } { } reversed;
+      expected = null;
+    };
+
+    # LIVE CONTROLS on the same predicate: what each refusal's remedy, or its nearest lawful call,
+    # answers, as the complete edge map.
+    test-seeded-edge-added-to-a-held-closure-by-a-both-sided-step-is-the-cold-closure = {
+      expr = {
+        warm = seededAnswer heldClosure arrival bothSided;
+        cold = seededAnswer path4 path4 (oneSided path4);
+      };
+      expected = {
+        warm = path4Closure;
+        cold = path4Closure;
+      };
+    };
+    # The refusal's second remedy, followed to the letter on the one-sided step it refused: the
+    # whole seed is ADDED to the frontier. Passing the seed AS the frontier drops the arrival, and
+    # nothing can refuse that: its result is closed and supported without `c → d`.
+    test-seeded-adding-the-seed-to-the-frontier-is-the-cold-closure = {
+      expr = {
+        added = seededAnswer heldClosure (unionEdges heldClosure arrival) (oneSided path4);
+        replacedLosesTheArrival = seededAnswer heldClosure heldClosure (oneSided path4);
+      };
+      expected = {
+        added = path4Closure;
+        replacedLosesTheArrival = removeAttrs path4Closure [ "c" ];
+      };
+    };
+    # Closed under the caller's step and far from the full transitive closure.
+    test-seeded-single-source-from-an-empty-seed-is-served = {
+      expr = seededAnswer { } { a = [ "b" ]; } (oneSided path4);
+      expected = {
+        inherit (path4Closure) a;
+      };
+    };
+    test-seeded-empty-frontier-over-a-closed-seed-is-served = {
+      expr = seededAnswer path4Closure { } bothSided;
+      expected = path4Closure;
+    };
+    # `compose R R` holds `a → c`, which this step never derives: a check that composed the result
+    # instead of applying the caller's step would refuse it.
+    test-seeded-step-deriving-nothing-over-a-path-is-served = {
+      expr = seededAnswer path4 { } (_dF: _acc: { });
+      expected = path4;
+    };
+    test-seeded-rule-that-is-not-composition-is-served-from-a-full-frontier = {
+      expr = seededAnswer { a = [ "b" ]; } { a = [ "b" ]; } reversed;
+      expected = {
+        a = [ "b" ];
+        b = [ "a" ];
+      };
     };
   };
 }

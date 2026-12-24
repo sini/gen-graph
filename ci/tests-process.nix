@@ -23,6 +23,10 @@
 # Determinate 3.24.3, 2.046 on Lix 2.96.0. An attrset-`//` visited set copies Θ(e²): 3.560, 3.560
 # and 3.936. Calls and thunks do not separate the two (both ≈ 2 at any size), and below ~1024
 # Nix's `//` layering hides the copies, so the counter is elements and the sizes are these.
+#
+# ★ AND ONE CALL COUNT: `seededFixpoint` checks a converged result both ways, support and closure,
+# off ONE application of the caller's step. Over the 5-node chain that is 3 rounds and the check, 4
+# calls; a check applying the step once per direction reads 5 and returns the same answer.
 { inputs, ... }:
 {
   perSystem =
@@ -157,9 +161,20 @@
           [ "$rc" -ne 0 ] || die oc-cycle "expected the evaluation to abort, got exit 0 and '$val'"
           grep -q "infinite recursion" "$TMPDIR/err" || die oc-cycle "expected an infinite-recursion abort, got exit $rc: $(cat "$TMPDIR/err")"
           echo "oc-cycle: exit $rc, infinite recursion; control: exit 0, 1"
+          # <arm> <edges> <calls>: the step's applications, read from the lines it traces.
+          stepCalls() {
+            evalArm "$1"
+            [ "$rc" -eq 0 ] || die "$1" "expected exit 0, got $rc: $(cat "$TMPDIR/err")"
+            [ "$val" = "$2" ] || die "$1" "expected value $2, got '$val'"
+            calls=$(grep -c '^trace: STEP$' "$TMPDIR/err" || true)
+            echo "$1: $calls step calls"
+            [ "$calls" = "$3" ] || die "$1" "expected $3 calls of the caller's step, counted $calls"
+          }
+          stepCalls seeded-5 10 4
+          stepCalls seededtwice-5 10 8
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "19" ] || die runner "expected 19 evaluations, ran $ran"
-          echo "tests-process: 19 cells, every exit read unpiped, every count read from its own process" > "$out"
+          [ "$ran" = "21" ] || die runner "expected 21 evaluations, ran $ran"
+          echo "tests-process: 21 cells, every exit read unpiped, every count read from its own process" > "$out"
         ''
         + ''
           cat "$out"

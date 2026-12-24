@@ -161,6 +161,16 @@ let
   # inputs contained in the converged accumulator, so everything it produced is produced
   # again. It fires exactly on a conclusion that the converged graph withdraws.
   #
+  # AND THE OTHER INCLUSION, READ OFF THE SAME APPLICATION: `step acc acc ⊆ acc`. Support says the
+  # result holds nothing it should not; this says nothing it should hold is missing. Both together
+  # are `acc = base ∪ step acc acc` as sets of edges, so what is returned is a fixpoint, and for a
+  # monotone `step` the least one. The frontier can empty short of it with every rule monotone: a
+  # `step` that never joins the frontier with the accumulator misses a combination, and a `seed`
+  # that was not closed under `step` is never re-read. `step` is an arbitrary function, so neither
+  # can be refused at the call; the missed edge is what is observed, and it is refused by name. The
+  # list holds what ONE more application derives, so it may be partial. A result with both faults
+  # reports the unsupported edges only.
+  #
   # ★★ THE RESIDUAL CLASS, WHICH IS THE SAME DEFECT CLASS ONE LAYER IN. SUPPORT IS STRICTLY
   # WEAKER THAN FOUNDEDNESS, SO PASSING THIS CHECK IS NOT EVIDENCE THAT `step` IS MONOTONE.
   # A conclusion drawn on an absence that later acquires a CIRCULAR re-derivation is
@@ -179,7 +189,7 @@ let
   # ★ WHICH CRITERION ADR-0020 SUPPLIES, STATED SO THIS IS NOT READ AS IMPLEMENTING IT: its
   # refusal oracle is STABLE-MODEL EXISTENCE, and this check does not implement that oracle.
   # The program above HAS a stable model — `{a,r}` — and is returned as something else. What
-  # is implemented here is support, and nothing wider.
+  # is implemented here is support and closure under one step, and nothing wider.
   #
   # ★ WHY OBSERVED AND NOT MADE INEXPRESSIBLE, which is this repository's usual arm.
   # ADR-0033 rules that a stratum's in-flight output is not nameable from inside it — but
@@ -207,6 +217,12 @@ let
   # and the ratio holds across a 4× size change (402 and 1,602 nodes), which is what
   # identifies the axis as rounds rather than nodes. Shallow dependency graphs — gen-graph's
   # own consumers — pay the high end.
+  #
+  # THE CLOSED HALF ADDS NO STEP, ONLY A COUNT of the edges on both sides of the support check, and
+  # it grows with their sources. Thunks on Nix 2.35.6, support alone → both halves: the 400-node
+  # chain 56,713,046 → 56,713,850 (+0.00%); one root over n middles with a leaf each,
+  # two edges deep, 4,568 → 4,676 at n = 50 and 31,518 → 32,326 at n = 400,
+  # +2.4% to +2.6%.
   #
   # ★ AND `step` IS NOW INVOKED WHERE THE PARENT DID NOT INVOKE IT: an EMPTY frontier used
   # to return the seed without ever applying `step`, and the check applies it once. A `step`
@@ -262,33 +278,45 @@ let
       st = callableAt "seededFixpoint" "step" "an edge map" step;
       base = edgeMaps.unionEdges seed frontier;
 
-      supported =
+      # At convergence `acc` must be exactly `base` with one application of `step` to `acc`: nothing
+      # in it unsupported, and nothing the step still derives missing from it.
+      settled =
         acc:
         let
-          unsupported = differenceEdges acc (
-            edgeMaps.unionEdges base (
-              edgeMapOr "seededFixpoint" "on the converged accumulator" (
-                let
-                  h0 = st acc;
-                  h = if builtins.isFunction h0 then h0 else (prelude.applicability h0).head;
-                in
-                if h != null then
-                  h acc
-                else
-                  badResult "seededFixpoint" "step" "on the converged accumulator"
-                    "a function from the accumulator to an edge map"
-                    h0
-              )
-            )
+          derived = edgeMapOr "seededFixpoint" "on the converged accumulator" (
+            let
+              h0 = st acc;
+              h = if builtins.isFunction h0 then h0 else (prelude.applicability h0).head;
+            in
+            if h != null then
+              h acc
+            else
+              badResult "seededFixpoint" "step" "on the converged accumulator"
+                "a function from the accumulator to an edge map"
+                h0
           );
-          pairs = builtins.concatMap (
-            from: map (to: "${from} → ${to}") (builtins.sort builtins.lessThan unsupported.${from})
-          ) (builtins.attrNames unsupported);
+          pairsOf =
+            m:
+            builtins.concatMap (from: map (to: "${from} → ${to}") (builtins.sort builtins.lessThan m.${from})) (
+              builtins.attrNames m
+            );
+          union = edgeMaps.unionEdges base derived;
+          unsupported = pairsOf (differenceEdges acc union);
+          # Read only after `unsupported` is empty: `acc` then lies inside `union`, and neither repeats a
+          # target (both are `unionEdges` results), so equal counts are equal edges. The difference only
+          # names what is missing; `step` may return a target twice, and each missed edge is named once.
+          missed =
+            if countEdges union == countEdges acc then
+              [ ]
+            else
+              prelude.unique (pairsOf (differenceEdges derived acc));
         in
-        if pairs == [ ] then
-          acc
+        if unsupported != [ ] then
+          throw "gen-graph: seededFixpoint: the result holds ${toString (builtins.length unsupported)} conclusion(s) the converged accumulator does not support: ${builtins.concatStringsSep ", " unsupported}. Re-deriving from the converged accumulator does not produce them, so they were drawn while a fact was absent and union-accumulation never retracted them. `step` must be monotone in both arguments."
+        else if missed != [ ] then
+          throw "gen-graph: seededFixpoint: the frontier emptied before the result was closed: `step` still derives ${toString (builtins.length missed)} edge(s) from it: ${builtins.concatStringsSep ", " missed}. Either `step` ignores combinations of the frontier with the accumulator, or `seed` was not already closed under `step`. Join the frontier with the accumulator on both sides, or add the whole seed to the frontier."
         else
-          throw "gen-graph: seededFixpoint: the result holds ${toString (builtins.length pairs)} conclusion(s) the converged accumulator does not support: ${builtins.concatStringsSep ", " pairs}. Re-deriving from the converged accumulator does not produce them, so they were drawn while a fact was absent and union-accumulation never retracted them. `step` must be monotone in both arguments.";
+          acc;
 
       go =
         iter: acc: dF:
@@ -315,7 +343,7 @@ let
           in
           go (iter + 1) acc' dF';
     in
-    supported (go 0 base frontier);
+    settled (go 0 base frontier);
 
   # `who` is `within <door> "compose"` when another door reaches it (R6, `key.nix`).
   composeAs =

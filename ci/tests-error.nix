@@ -583,6 +583,141 @@ in
       };
     };
 
+    # ── AND A RESULT THAT IS NOT CLOSED IS REFUSED BY NAMING WHAT ONE MORE STEP DERIVES ──
+    #
+    # The list is what ONE application of `step` to the result adds, so it is not always every edge
+    # the closure lacks: over an empty frontier `a → d` is missing too, and is derived only from an
+    # edge that is itself missing. The whole message is asserted once per cell because its second
+    # remedy is load-bearing: the seed is ADDED to the frontier, and a wording that let it REPLACE
+    # the frontier would lose the arriving edge with no refusal (`ci/tests/fixpoint.nix`,
+    # `test-seeded-adding-the-seed-to-the-frontier-is-the-cold-closure`).
+    flake.testsError.seeded-closed-refusal =
+      let
+        joined =
+          first: second:
+          genGraph.compose {
+            inherit first second;
+          };
+        bothSided = dF: acc: genGraph.unionEdges (joined dF acc) (joined acc dF);
+        path4 = {
+          a = [ "b" ];
+          b = [ "c" ];
+          c = [ "d" ];
+        };
+        path5 = path4 // {
+          d = [ "e" ];
+        };
+        heldClosure = {
+          a = [
+            "b"
+            "c"
+          ];
+          b = [ "c" ];
+        };
+      in
+      {
+        test-seeded-closed-refusal-names-a-step-joining-the-frontier-only-with-itself = {
+          expr = genGraph.seededFixpoint { } {
+            seed = path5;
+            frontier = path5;
+            step = dF: _acc: joined dF dF;
+          };
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-graph: seededFixpoint: the frontier emptied before the result was closed: `step` still derives 2 edge\\(s\\) from it: a → d, b → e\\. Either `step` ignores combinations of the frontier with the accumulator, or `seed` was not already closed under `step`\\. Join the frontier with the accumulator on both sides, or add the whole seed to the frontier\\.$";
+          };
+        };
+        test-seeded-closed-refusal-names-the-edges-a-one-sided-step-missed = {
+          expr = genGraph.seededFixpoint { } {
+            seed = heldClosure;
+            frontier = {
+              c = [ "d" ];
+            };
+            step = dF: _acc: joined dF path4;
+          };
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-graph: seededFixpoint: the frontier emptied before the result was closed: `step` still derives 2 edge\\(s\\) from it: a → d, b → d\\. Either `step` ignores combinations of the frontier with the accumulator, or `seed` was not already closed under `step`\\. Join the frontier with the accumulator on both sides, or add the whole seed to the frontier\\.$";
+          };
+        };
+        test-seeded-closed-refusal-names-one-more-step-over-an-empty-frontier = {
+          expr = genGraph.seededFixpoint { } {
+            seed = path4;
+            frontier = { };
+            step = bothSided;
+          };
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-graph: seededFixpoint: the frontier emptied before the result was closed: `step` still derives 2 edge\\(s\\) from it: a → c, b → d\\. Either `step` ignores combinations of the frontier with the accumulator, or `seed` was not already closed under `step`\\. Join the frontier with the accumulator on both sides, or add the whole seed to the frontier\\.$";
+          };
+        };
+        # The step derives `b → a` twice; the edge is counted and named once.
+        test-seeded-closed-refusal-names-a-rule-that-is-not-composition-once = {
+          expr = genGraph.seededFixpoint { } {
+            seed = {
+              a = [ "b" ];
+            };
+            frontier = { };
+            step = _dF: acc: {
+              b =
+                if builtins.elem "b" (acc.a or [ ]) then
+                  [
+                    "a"
+                    "a"
+                  ]
+                else
+                  [ ];
+            };
+          };
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-graph: seededFixpoint: the frontier emptied before the result was closed: `step` still derives 1 edge\\(s\\) from it: b → a\\. Either `step` ignores combinations of the frontier with the accumulator, or `seed` was not already closed under `step`\\. Join the frontier with the accumulator on both sides, or add the whole seed to the frontier\\.$";
+          };
+        };
+        # Both faults at once: `y` was drawn while `y` was absent and is unsupported, and `z` is still
+        # derived. The unsupported conclusion is reported and the missed edge is not.
+        test-seeded-refusal-with-both-faults-names-the-unsupported-conclusion = {
+          expr = genGraph.seededFixpoint { } {
+            seed.root = [ "a" ];
+            frontier.root = [ "a" ];
+            step =
+              dF: acc:
+              if !(builtins.elem "y" (acc.root or [ ])) then
+                { root = [ "y" ]; }
+              else if builtins.elem "a" (dF.root or [ ]) then
+                { root = [ "z" ]; }
+              else
+                { };
+          };
+          expectedError = {
+            type = "ThrownError";
+            msg = "^gen-graph: seededFixpoint: the result holds 1 conclusion\\(s\\) the converged accumulator does not support: root → y\\. .*";
+          };
+        };
+        # LIVE CONTROL, same run, same fixtures: the one-sided step's both-sided twin is served.
+        test-seeded-closed-refusal-both-sided-control = {
+          expr = builtins.mapAttrs (_: builtins.sort builtins.lessThan) (
+            genGraph.seededFixpoint { } {
+              seed = heldClosure;
+              frontier.c = [ "d" ];
+              step = bothSided;
+            }
+          );
+          expected = {
+            a = [
+              "b"
+              "c"
+              "d"
+            ];
+            b = [
+              "c"
+              "d"
+            ];
+            c = [ "d" ];
+          };
+        };
+      };
+
     # ── THE DEPTH-CAP REFUSAL NAMES THE SURFACE THE CALLER CALLED ──
     #
     # `pathsBetween`'s `dfs` is still self-recursive, so it keeps a stated cap and its refusal.

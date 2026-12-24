@@ -24,6 +24,11 @@
 # Arm `through-<e>`, e ∈ { 1024, 2048 }, is a different fixture: the back-edged chain
 # v0 → v1 → … → v(e−1) → v0 over an OPEN accessor, and `cycleThrough` from v0, whose answer is the
 # whole chain, length e. It reads the visited set's growth class (`tests-process.nix`).
+#
+# Arms `seeded-<n>` and `seededtwice-<n>` count CALLS, not allocations: `seededFixpoint` closing the
+# n-node chain under the both-sided step, which prints STEP each time it is applied. The answer is
+# the closure's edge count, n(n − 1) / 2. `seededtwice` is the live control: its step applies itself
+# to the same arguments a second time, so a counter that reads calls must read double.
 {
   arm,
   genPreludeSrc,
@@ -69,7 +74,28 @@ let
     direct = cone (graph.directDependentsOf acc);
     perapp = cone (s: graph.dependentsOf acc s);
     through = graph.cycleThrough { edges = chain; } (v 0);
+    seeded = closing stepped;
+    seededtwice = closing (dF: r: builtins.seq (stepped dF r) (stepped dF r));
   };
+  path = listToAttrs (
+    genList (i: {
+      name = loc i;
+      value = [ (loc (i + 1)) ];
+    }) (e - 1)
+  );
+  joined = first: second: graph.compose { inherit first second; };
+  stepped = dF: r: builtins.trace "STEP" (graph.unionEdges (joined dF r) (joined r dF));
+  closing =
+    step:
+    builtins.concatLists (
+      builtins.attrValues (
+        graph.seededFixpoint { } {
+          seed = path;
+          frontier = path;
+          inherit step;
+        }
+      )
+    );
 in
 if parsed == null || !(arms ? ${door}) then
   throw "tests-process-cells: no arm '${arm}'"
