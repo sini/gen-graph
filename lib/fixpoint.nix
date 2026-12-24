@@ -220,7 +220,7 @@ let
   #
   # THE CLOSED HALF ADDS NO STEP, ONLY A COUNT of the edges on both sides of the support check, and
   # it grows with their sources. Thunks on Nix 2.35.6, support alone → both halves: the 400-node
-  # chain 56,713,046 → 56,713,850 (+0.00%); one root over n middles with a leaf each,
+  # chain 56,713,046 → 56,713,850 (+804); one root over n middles with a leaf each,
   # two edges deep, 4,568 → 4,676 at n = 50 and 31,518 → 32,326 at n = 400,
   # +2.4% to +2.6%.
   #
