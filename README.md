@@ -360,7 +360,7 @@ graph.dependents { } g "database"   # → [ "api" "web" "worker" ]
 graph.dependentsOf g "database"   # → [ "api" "cache" "web" "worker" ]
 ```
 
-**`dependentsFrontier g targetId prune`** — `dependentsOf` with an early cutoff. Walks the reverse-reachability cone level by level, but descends into a node's own dependents only when `prune node` is `true`. A pruned node is still **included** in the result (it was reached) but is not expanded, so nothing beyond it is walked. Cycle-safe: the traversal is the same C-level `genericClosure` `dependentsOf` uses, with `prune` consulted inside the operator, so the done set is the guard. Reduces exactly to `dependentsOf` when `prune = _: true`.
+**`dependentsFrontier g targetId prune`** — `dependentsOf` with an early cutoff. Walks the reverse-reachability cone level by level, but descends into a node's own dependents only when `prune node` is `true`. The missing-target check also calls `prune` on names outside `nodes`, where a strict lookup like `changed.${id}` aborts beyond `tryEval` if the name is absent. A pruned node is still **included** in the result (it was reached) but is not expanded, so nothing beyond it is walked. Cycle-safe: the traversal is the same C-level `genericClosure` `dependentsOf` uses, with `prune` consulted inside the operator, so the done set is the guard. Reduces exactly to `dependentsOf` when `prune = _: true`.
 
 ```nix
 # Everything that depends on db, but stop walking past api:
