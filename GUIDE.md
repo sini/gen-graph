@@ -419,17 +419,17 @@ g = {
 
 ### Performance summary by operation
 
-| If you need...                   | Use                              | Cost                                                                                                                                                        |
-| -------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Can A reach B?"                 | `canReach`                       | C-level; stops expanding at B, so O(reachable from A) **less what B dominates** — only at bounded out-degree, Θ(n²) on a dense graph                        |
-| "What depends on X?" (one X)     | `dependentsOf`                   | reverse index Θ(n + E), then O(reachable) only at bounded in-degree, Θ(n²) on a dense graph                                                                 |
-| "What depends on X, Y, Z?"       | `map (dependentsOf g) [ X Y Z ]` | one reverse index Θ(n + E) held across the targets, then each walk; `dependents` is the closure class                                                       |
-| "Is this node in a cycle?"       | `selfReachable`                  | C-level; O(reachable from node) only at bounded out-degree, Θ(n²) on a dense graph                                                                          |
-| "List all cycles"                | `cycles`                         | C-level; Θ(n + E) to read the accessor once, then O(n × reachable) — Θ(n²) on a dense graph, the out-degree factor being charged once rather than per visit |
-| "Many traversals over one graph" | `hoistEdges` + `reachableVia`    | Θ(n + E) once, then Θ(reachable) per traversal — a loss for a single traversal                                                                              |
-| "Entry points"                   | `roots`                          | O(n × degree)                                                                                                                                               |
-| "Minimal diagram"                | `transitiveReduction`            | closure class unless every node has out-degree ≤ 1 — needs closure                                                                                          |
-| "All paths A→B"                  | `pathsBetween`                   | O(paths) — small subgraphs only                                                                                                                             |
+| If you need...                   | Use                              | Cost                                                                                                                                 |
+| -------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| "Can A reach B?"                 | `canReach`                       | C-level; stops expanding at B, so O(reachable from A) **less what B dominates** — only at bounded out-degree, Θ(n²) on a dense graph |
+| "What depends on X?" (one X)     | `dependentsOf`                   | reverse index Θ(n + E), then O(reachable) only at bounded in-degree, Θ(n²) on a dense graph                                          |
+| "What depends on X, Y, Z?"       | `map (dependentsOf g) [ X Y Z ]` | one reverse index Θ(n + E) held across the targets, then each walk; `dependents` is the closure class                                |
+| "Is this node in a cycle?"       | `selfReachable`                  | C-level; O(reachable from node) only at bounded out-degree, Θ(n²) on a dense graph                                                   |
+| "List all cycles"                | `cycles`                         | Θ((n + m) · log₈ n) through the `lowlink` arm                                                                                        |
+| "Many traversals over one graph" | `hoistEdges` + `reachableVia`    | Θ(n + E) once, then Θ(reachable) per traversal — a loss for a single traversal                                                       |
+| "Entry points"                   | `roots`                          | O(n × degree)                                                                                                                        |
+| "Minimal diagram"                | `transitiveReduction`            | closure class unless every node has out-degree ≤ 1 — needs closure                                                                   |
+| "All paths A→B"                  | `pathsBetween`                   | O(paths) — small subgraphs only                                                                                                      |
 
 Everything labeled "C-level" uses `builtins.genericClosure` — Nix's native C implementation of BFS with built-in dedup. This is ~4-5x faster than equivalent Nix-level traversal on 5000+ node graphs.
 

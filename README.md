@@ -1399,13 +1399,13 @@ genGraph.reachableFrom { edges = id: result.get id "imports"; } "host:igloo"
 | "Can A reach B?"                          | `canReach` (stops expanding at the target; O(reachable) at bounded out-degree, Θ(n²) on a dense graph — see Performance) | `dependents` (closure class)                                                                |
 | "What depends on X?" (one target)         | `dependentsOf` (reverse index, then O(reachable) at bounded in-degree, Θ(n²) on a dense graph — see Performance)         | `dependents` (closure class)                                                                |
 | "What depends on X, Y, Z?" (multi-target) | `map (dependentsOf g) [ X Y Z ]` (one reverse index for every target, then the walks)                                    | `map (t: dependentsOf g t) …` (rebuilds the index per target); `dependents` (closure class) |
-| "Is there a cycle?"                       | `cycles` (C-level; O(n × reachable) at bounded out-degree, Θ(n²) on a dense graph — see Performance)                     | `transitiveClosure` (closure class)                                                         |
+| "Is there a cycle?"                       | `cycles` (Θ((n + m) · log₈ n) through the `lowlink` arm — see Performance)                                               | `transitiveClosure` (closure class)                                                         |
 | "Which loop, in order, for a message?"    | `cyclePaths` (Θ((n + m) · log₈ n))                                                                                       | hand-rolled DFS per node (enumerates every simple path even when acyclic)                   |
 | "All paths between A and B"               | `pathsBetween` (DFS)                                                                                                     | Only for small subgraphs                                                                    |
 | "Full closure for analysis"               | `transitiveClosure`                                                                                                      | — (use when you genuinely need it)                                                          |
 | "Minimal graph for diagrams"              | `transitiveReduction`                                                                                                    | — (closure class unless every node has out-degree ≤ 1)                                      |
 
-### Partitioning for Fleet Scale
+### Query the whole graph, not parts of it
 
 A global operation answers for the graph it is given. Ask it about the whole graph. `cycles` is close to linear, Θ((n + m) · log₈ n), so splitting the graph saves little:
 
