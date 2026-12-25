@@ -86,9 +86,11 @@ let
     edgesAccessor
     keyedAttrs
     notEdgeList
+    say
     ;
   global = import ./global.nix { inherit prelude; };
   partition = import ./partition.nix { inherit prelude; };
+  inherit (import ./settled.nix { inherit prelude; }) listedSet notListed unsettled;
 
   inherit (prelude) door;
   # An entry's two name lists are of one sort, so `entryBetween` takes them as ONE record whose
@@ -767,24 +769,170 @@ let
   # to in-cone targets: under any total membership test a non-string is out-of-cone, so it
   # is DROPPED before the driver could report it, and this is the only place the class is
   # visible at all.
+  #
+  # ── THE ORDER IS SERVED ONLY WHEN IT IS CERTAIN ──
+  # The recurrence reads the edges between members, so a path that leaves the cone and comes back is a
+  # dependency it cannot see. The order is CERTAIN when no member stands before one it depends on,
+  # whatever a name the record does not list leads to. The door serves the ranking's own order when it is
+  # certain and refuses by name otherwise; it never answers with another order. A missing name is not
+  # asked for its edges, and without `nodes` every name outside the cone is one, so the walk below ends
+  # over a graph that generates names on demand.
+  #   (a) A member with another one after it must be listed, where the record lists names, and must not
+  #       reach a missing name through the outside: that name may lead to the later member.
+  #   (b) Add to the edges found one from each member to the member before it. The order is right iff no
+  #       strongly connected component (Tarjan 1972) then holds two members. The added edges only go down
+  #       the order, so such a component holds a path outside the cone that goes up it; and that path and
+  #       the added edges close one.
+  # (b) is one linear pass, run only where the walk comes back past the first member that leaves. The last
+  # member may lead anywhere, and a path from a member back to itself puts nothing in the wrong place.
+  #
   # The accessor record is R5's data record (P2 rule 3): a door, open, `edges` required.
-  coneRank = door {
-    name = "gen-graph.coneRank";
-    required = [ "edges" ];
-    open = true;
-  } coneRankCore;
+  coneRank =
+    door
+      {
+        name = "gen-graph.coneRank";
+        required = [ "edges" ];
+        open = true;
+      }
+      (
+        accessor: cone:
+        let
+          toKey = attrKey "coneRank";
+          coneSet = keyedAttrs "coneRank" cone (_: true);
+          e = edgesAccessor "coneRank" accessor.edges;
+          targetsOf =
+            id:
+            let
+              es = e id;
+            in
+            if builtins.isList es then es else throw (notEdgeList "coneRank" id es);
+          inCone = id: d: if builtins.isString d then coneSet ? ${toKey d} else throw (badTarget id d);
+          # Each member's targets, read once: `right` holds its producers, `wrong` the targets outside.
+          split = keyedAttrs "coneRank" cone (id: builtins.partition (inCone id) (targetsOf id));
+          ranking = rankOf cone coneSet (id: split.${toKey id}.right);
+          inherit (ranking) order;
+
+          last = builtins.elemAt order (builtins.length order - 1);
+          leaving = builtins.filter (id: split.${toKey id}.wrong != [ ] && id != last) order;
+          listed =
+            if !(accessor ? nodes) then
+              { }
+            else if builtins.isList accessor.nodes then
+              listedSet "coneRank" accessor.nodes
+            else
+              throw (
+                say "coneRank" "the accessor's nodes is a ${builtins.typeOf accessor.nodes}, not a list of node ids"
+              );
+          isMember = x: coneSet ? ${toKey x.key};
+          # What the exits of `ids` reach through listed names, up to the first member on each way. `from` is
+          # the member whose exit reached the name first.
+          walkFrom =
+            ids:
+            builtins.genericClosure {
+              startSet = builtins.concatMap (
+                from: map (key: { inherit key from; }) split.${toKey from}.wrong
+              ) ids;
+              operator =
+                { key, from }:
+                if coneSet ? ${toKey key} || !(listed ? ${toKey key}) then
+                  [ ]
+                else
+                  map (
+                    d:
+                    builtins.seq (inCone key d) {
+                      key = d;
+                      inherit from;
+                    }
+                  ) (targetsOf key);
+            };
+          walk = walkFrom leaving;
+          back = builtins.filter isMember walk;
+          missing = builtins.filter (x: !(isMember x) && !(listed ? ${toKey x.key})) walk;
+
+          # The distinct members in the order's own sequence, each with its place.
+          members = builtins.sort (a: b: a.pos < b.pos) (
+            builtins.attrValues (
+              builtins.mapAttrs (_: builtins.head) (
+                builtins.groupBy (m: toKey m.id) (prelude.imap0 (pos: id: { inherit pos id; }) order)
+              )
+            )
+          );
+          posOf = builtins.listToAttrs (
+            map (m: {
+              name = toKey m.id;
+              value = m.pos;
+            }) members
+          );
+          before = builtins.listToAttrs (
+            prelude.imap0 (i: m: {
+              name = toKey m.id;
+              value = if i == 0 then [ ] else [ (builtins.elemAt members (i - 1)).id ];
+            }) members
+          );
+          after = pos: x: posOf.${toKey x.key} > pos;
+          climbs = builtins.filter (x: after posOf.${toKey x.from} x) back;
+          tagOf = partition.cores.tags "coneRank" {
+            nodes = map (m: m.id) members ++ map (x: x.key) (builtins.filter (x: !(isMember x)) walk);
+            edges =
+              id:
+              if coneSet ? ${toKey id} then
+                before.${toKey id} ++ (if id == last then [ ] else split.${toKey id}.wrong)
+              else
+                targetsOf id;
+          };
+          # The members of a component that holds two, in the order's own sequence.
+          tied =
+            let
+              held = builtins.groupBy (m: toKey tagOf.${toKey m.id}) members;
+            in
+            builtins.filter (m: builtins.length held.${toKey tagOf.${toKey m.id}} > 1) members;
+          misplaced =
+            if back == [ ] || !(builtins.any (after posOf.${toKey (builtins.head leaving)}) back) then
+              null
+            else if climbs != [ ] then
+              builtins.head climbs
+            else if tied == [ ] then
+              null
+            else
+              # The first tied member goes up: its one added edge leaves the component.
+              let
+                m = builtins.head tied;
+              in
+              builtins.head (builtins.filter (x: isMember x && after m.pos x) (walkFrom [ m.id ]));
+          unlisted =
+            if accessor ? nodes && order != [ ] && builtins.head order != last then
+              builtins.filter (id: id != last && !(listed ? ${toKey id})) order
+            else
+              [ ];
+          certain =
+            if unlisted != [ ] then
+              notListed "coneRank" (builtins.head unlisted)
+                "whether another member of the cone must stand before it"
+            else if order == [ ] || leaving == [ ] then
+              true
+            else if missing != [ ] then
+              let
+                m = builtins.head missing;
+              in
+              unsettled "coneRank" m.from m.key
+                "whether another member of the cone must stand before ${renderId m.from}"
+            else if misplaced != null then
+              throw "gen-graph.coneRank: ${renderId misplaced.from} depends on ${renderId misplaced.key} through nodes outside the cone, and the cone's own edges put it first; add the nodes between them to the cone"
+            else
+              true;
+        in
+        builtins.seq certain ranking
+      );
+  badTarget =
+    id: d:
+    "gen-graph.coneRank: edge target of type ${builtins.typeOf d} on node ${builtins.toJSON id} is not a string; cone membership needs a string target";
+
+  # The ranking alone, for a cone no edge can leave: `condensationOf` hands over every node of a quotient
+  # it closed itself, so there is nothing to judge and it reads no exit.
   coneRankCore =
     accessor: cone:
     let
       toKey = attrKey "coneRank";
-      # `all` rather than the arm's `filter`: the arm keeps its filtered list because it
-      # reports the offending index and reuses `keyed` for four later passes, while this
-      # check has no second reader — so it takes the allocation-free, short-circuiting
-      # spelling and recovers the offending entry lazily on the refusal path, which is
-      # about to throw and can afford a scan.
-      idsAreStrings = builtins.all builtins.isString cone;
-      badId = builtins.head (builtins.filter (id: !builtins.isString id) cone);
-
       coneSet = keyedAttrs "coneRank" cone (_: true);
       e = edgesAccessor "coneRank" accessor.edges;
       # The membership test is TOTAL: a target that cannot be tested for cone membership
@@ -795,20 +943,27 @@ let
       # exactly the targets the old spelling died on, no earlier and no later.
       inConeProducers =
         id:
-        builtins.filter
-          (
-            d:
-            if builtins.isString d then
-              coneSet ? ${toKey d}
-            else
-              throw "gen-graph.coneRank: edge target of type ${builtins.typeOf d} on node ${builtins.toJSON id} is not a string; cone membership needs a string target"
-          )
-          (
-            let
-              es = e id;
-            in
-            if builtins.isList es then es else throw (notEdgeList "coneRank" id es)
-          );
+        builtins.filter (d: if builtins.isString d then coneSet ? ${toKey d} else throw (badTarget id d)) (
+          let
+            es = e id;
+          in
+          if builtins.isList es then es else throw (notEdgeList "coneRank" id es)
+        );
+    in
+    rankOf cone coneSet inConeProducers;
+
+  # The recurrence, its driver and their refusals, over the producers a caller of it reads.
+  rankOf =
+    cone: coneSet: inConeProducers:
+    let
+      toKey = attrKey "coneRank";
+      # `all` rather than the arm's `filter`: the arm keeps its filtered list because it
+      # reports the offending index and reuses `keyed` for four later passes, while this
+      # check has no second reader — so it takes the allocation-free, short-circuiting
+      # spelling and recovers the offending entry lazily on the refusal path, which is
+      # about to throw and can afford a scan.
+      idsAreStrings = builtins.all builtins.isString cone;
+      badId = builtins.head (builtins.filter (id: !builtins.isString id) cone);
 
       # The driver ranges over the DISTINCT ids: the memo map is keyed by id, so a repeated
       # cone entry is one memo cell and one warming step, and ordering keys must be unique

@@ -17,6 +17,10 @@
 # bytes (envs + list + sets + values): linear reads 2, quadratic 4. Measured on upstream Nix
 # 2.35.6, thunks: 2.00 with the binding at the accessor, 3.59 with it under the target.
 #
+# ★ THE CELL: `coneRank` JUDGES ITS ORDER IN LINEAR TIME. 2e − 1 members that each leave the cone into
+# one shared chain of e names are held to the same ratio, on thunks and on bytes; one walk per member
+# is quadratic, and the control `rankwalks` must read so.
+#
 # ★ THE CELL: `cycleThrough`'s OPEN-DOMAIN VISITED SET STAYS NEAR-LINEAR. On the back-edged chain
 # (`through-<e>`, every node pushed once) the process's `sets.elements` at e = 2048 over e = 1024
 # must stay under 2.8. The `levels` set copies Θ(e log(e/32)) values: 2.065 on Nix 2.36.0 and
@@ -105,11 +109,13 @@
             stat=$(printf '%s' "$obj" | grep -o "\"$2\":[0-9]*" | cut -d: -f2 || true)
             oneMatch "$1.$2" "$stat"
           }
-          # <door>: the arm at e = 8, 16, 32, each answering 2e + 1; leaves c_thunks_<e> and
-          # c_bytes_<e> (envs + list + sets + values), and prints them so their spread is visible.
+          # <door> [scale]: the arm at scale times e = 8, 16, 32 (scale 1), each answering twice its size
+          # + 1; leaves c_thunks_<e> and c_bytes_<e> (envs + list + sets + values), and prints them so
+          # their spread is visible.
           sized() {
+            scale=''${2:-1}
             for e in 8 16 32; do
-              statsRun "$1-$e" $((2 * e + 1))
+              statsRun "$1-$((scale * e))" $((2 * scale * e + 1))
               topStat nrThunks
               eval "c_thunks_$e=$stat"
               b=0
@@ -119,7 +125,7 @@
               done
               eval "c_bytes_$e=$b"
             done
-            echo "$1: thunks $c_thunks_8 $c_thunks_16 $c_thunks_32; bytes $c_bytes_8 $c_bytes_16 $c_bytes_32"
+            echo "$1 (x$scale): thunks $c_thunks_8 $c_thunks_16 $c_thunks_32; bytes $c_bytes_8 $c_bytes_16 $c_bytes_32"
           }
           # <counter>: (c32 − c16) / (c16 − c8) < 2.5.
           linear() {
@@ -136,6 +142,14 @@
           sized perapp
           linear thunks && die perapp "the control's thunks read linear ($c_thunks_8 / $c_thunks_16 / $c_thunks_32): the counter does not discriminate"
           linear bytes && die perapp "the control's bytes read linear ($c_bytes_8 / $c_bytes_16 / $c_bytes_32): the counter does not discriminate"
+          # coneRank judges its order in one pass over what the exits reach, however many members leave.
+          # The sizes hold one depth of the component pass's 8-way trie, whose next level is a step of its own.
+          sized rank 32
+          linear thunks || die rank "thunks grow faster than linear in the leaving members: $c_thunks_8 / $c_thunks_16 / $c_thunks_32 (the outside walked once per member)"
+          linear bytes || die rank "bytes grow faster than linear in the leaving members: $c_bytes_8 / $c_bytes_16 / $c_bytes_32 (the outside walked once per member)"
+          sized rankwalks 8
+          linear thunks && die rankwalks "the control's thunks read linear ($c_thunks_8 / $c_thunks_16 / $c_thunks_32): the counter does not discriminate"
+          linear bytes && die rankwalks "the control's bytes read linear ($c_bytes_8 / $c_bytes_16 / $c_bytes_32): the counter does not discriminate"
           # cycleThrough's visited set: sets.elements at 2048 over 1024 < 2.8.
           for e in 1024 2048; do
             statsRun "through-$e" "$e"
@@ -173,8 +187,8 @@
           stepCalls seeded-5 10 4
           stepCalls seededtwice-5 10 8
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "21" ] || die runner "expected 21 evaluations, ran $ran"
-          echo "tests-process: 21 cells, every exit read unpiped, every count read from its own process" > "$out"
+          [ "$ran" = "27" ] || die runner "expected 27 evaluations, ran $ran"
+          echo "tests-process: 27 cells, every exit read unpiped, every count read from its own process" > "$out"
         ''
         + ''
           cat "$out"

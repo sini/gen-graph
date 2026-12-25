@@ -158,6 +158,113 @@ let
     indexOf order a < indexOf order b;
   # every edge { from = consumer; to = producer; } has producer before consumer.
   producersFirst = order: edgeList: builtins.all (e: precedes order e.to e.from) edgeList;
+
+  # --- cones an edge leaves. `rankOf nodes rel cone` is the order, or null where it is refused; `nodes`
+  # null passes a record without them, and `rel` answers for its own names alone.
+  rankOf =
+    nodes: rel: cone:
+    let
+      r = builtins.tryEval (
+        let
+          o =
+            (coneRank ({ edges = id: rel.${id}; } // (if nodes == null then { } else { inherit nodes; })) cone)
+            .order;
+        in
+        builtins.deepSeq o o
+      );
+    in
+    if r.success then r.value else null;
+  ab = [
+    "a"
+    "b"
+  ];
+  abx = ab ++ [ "x" ];
+  componentNodes = [
+    "b"
+    "p"
+    "q"
+    "z"
+    "x1"
+    "x2"
+  ];
+  componentRel = {
+    b = [ "x1" ];
+    x1 = [ "x2" ];
+    x2 = [ "p" ];
+    p = [ ];
+    q = [ "x2" ];
+    z = [ ];
+  };
+
+  # Every graph over a, b, x and the unlisted u, and what is certain in it by brute force: an order is
+  # certain when it is right for every choice of u's edges. It shares nothing with the library.
+  oracle =
+    let
+      bit = n: i: builtins.bitAnd (n / (builtins.elemAt powers i)) 1 == 1;
+      powers = [
+        1
+        2
+        4
+        8
+        16
+        32
+        64
+        128
+        256
+      ];
+      pick =
+        n: from: names:
+        builtins.concatLists (prelude.imap0 (i: x: if bit n (from + i) then [ x ] else [ ]) names);
+      reaches =
+        m: from: to:
+        builtins.any (x: x.key == to) (
+          builtins.genericClosure {
+            startSet = map (key: { inherit key; }) m.${from};
+            operator = x: map (key: { inherit key; }) m.${x.key};
+          }
+        );
+      # `a` or `b` stands first; it must not depend on the other.
+      right = m: order: !(reaches m (builtins.elemAt order 0) (builtins.elemAt order 1));
+      certain =
+        m: order: builtins.all (n: right (m // { u = pick n 0 abx; }) order) (builtins.genList (n: n) 8);
+      row =
+        n:
+        let
+          m = {
+            a = pick n 0 [
+              "b"
+              "x"
+              "u"
+            ];
+            b = pick n 3 [
+              "a"
+              "x"
+              "u"
+            ];
+            x = pick n 6 [
+              "a"
+              "b"
+              "u"
+            ];
+          };
+          served = rankOf abx m ab;
+          shipped =
+            let
+              r = builtins.tryEval (coneRankShipped { edges = id: m.${id}; } ab).order;
+            in
+            if builtins.elem "b" m.a && builtins.elem "a" m.b then null else r.value;
+        in
+        {
+          served = served != null;
+          uncertain = served != null && !(certain m served);
+          certainRefused = served == null && shipped != null && certain m shipped;
+          moved = served != null && served != shipped;
+          shippedUncertain = shipped != null && !(certain m shipped);
+        };
+      rows = builtins.genList row 512;
+      count = f: builtins.length (builtins.filter (r: r.${f}) rows);
+    in
+    builtins.mapAttrs (f: _: count f) (builtins.head rows);
 in
 {
   flake.tests.topo = {
@@ -275,6 +382,129 @@ in
         false
         false
       ];
+    };
+
+    # --- an edge that leaves the cone -------------------------------------------
+    # A dependency through a name outside the cone, which the recurrence cannot see. Every arm has a member
+    # with a later one: the listed path back, the unlisted name that may lead there, a member that is not
+    # listed itself, a record without `nodes`, and a path only the components show (b → x1 → x2 → p, where
+    # x2 was reached first from q).
+    test-conerank-an-order-that-is-not-certain-is-refused = {
+      expr = {
+        pathBack = rankOf abx {
+          a = [ "x" ];
+          x = [ "b" ];
+          b = [ ];
+        } ab;
+        unlisted = rankOf ab {
+          a = [ "x" ];
+          b = [ ];
+        } ab;
+        memberNotListed = rankOf [ "b" ] {
+          a = [ ];
+          b = [ ];
+        } ab;
+        withoutNodes = rankOf null {
+          a = [ "x" ];
+          b = [ ];
+        } ab;
+        onlyTheComponentsShow = rankOf componentNodes componentRel [
+          "b"
+          "p"
+          "q"
+          "z"
+        ];
+      };
+      expected = {
+        pathBack = null;
+        unlisted = null;
+        memberNotListed = null;
+        withoutNodes = null;
+        onlyTheComponentsShow = null;
+      };
+    };
+    # CONTROLS on the same reads: nothing here is out of place, so each order is the ranking's own.
+    test-conerank-a-certain-order-is-served = {
+      expr = {
+        noWayBack = rankOf abx {
+          a = [ "x" ];
+          x = [ ];
+          b = [ ];
+        } ab;
+        alreadyFirst = rankOf abx {
+          a = [
+            "b"
+            "x"
+          ];
+          x = [ "b" ];
+          b = [ ];
+        } ab;
+        backToItself = rankOf abx {
+          a = [ "x" ];
+          x = [ "a" ];
+          b = [ ];
+        } ab;
+        lastLeadsAnywhere = rankOf ab {
+          b = [
+            "x"
+            "a"
+          ];
+          a = [ ];
+        } ab;
+        closedWithoutNodes = rankOf null {
+          a = [ "b" ];
+          b = [ ];
+        } ab;
+        repeated =
+          rankOf abx
+            {
+              a = [ "x" ];
+              x = [ ];
+              b = [ ];
+            }
+            [
+              "b"
+              "a"
+              "b"
+              "a"
+            ];
+        empty = rankOf [ ] { } [ ];
+        # x generates names without end; without `nodes` it is not asked, and `a` is the last member.
+        endless = (coneRank { edges = id: if id == "a" then [ "x" ] else [ "${id}x" ]; } [ "a" ]).order;
+      };
+      expected = {
+        noWayBack = ab;
+        alreadyFirst = [
+          "b"
+          "a"
+        ];
+        backToItself = ab;
+        lastLeadsAnywhere = ab;
+        closedWithoutNodes = [
+          "b"
+          "a"
+        ];
+        repeated = [
+          "a"
+          "a"
+          "b"
+          "b"
+        ];
+        empty = [ ];
+        endless = [ "a" ];
+      };
+    };
+    # All 512 graphs: no uncertain order served, no certain one refused, none changed. The construction
+    # this file keeps serves uncertain ones, so the zeros are a reading.
+    test-conerank-against-brute-force = {
+      expr = oracle;
+      expected = {
+        served = 120;
+        uncertain = 0;
+        certainRefused = 0;
+        moved = 0;
+        shippedUncertain = 264;
+      };
     };
 
     # --- the ordering door against the ordering arm, on these fixtures ----------

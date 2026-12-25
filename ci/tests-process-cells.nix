@@ -20,6 +20,11 @@
 #   direct    directDependentsOf
 #   perapp    dependentsOf RE-APPLIED to the accessor per seed: the live control, whose index is
 #             built once per target by construction, so its counters must read the quadratic class.
+#   rank      `coneRank` where 2e − 1 members each leave the cone into one outside chain of e names,
+#             which leads back to a member that stands first. The answer is the cone, 2e + 1 members.
+#             e ∈ { 256, 512, 1024 }.
+#   rankwalks the same cone with one walk of the chain per member: the live control for `rank`,
+#             e ∈ { 64, 128, 256 }.
 #
 # Arm `through-<e>`, e ∈ { 1024, 2048 }, is a different fixture: the back-edged chain
 # v0 → v1 → … → v(e−1) → v0 over an OPEN accessor, and `cycleThrough` from v0, whose answer is the
@@ -74,6 +79,10 @@ let
     direct = cone (graph.directDependentsOf acc);
     perapp = cone (s: graph.dependentsOf acc s);
     through = graph.cycleThrough { edges = chain; } (v 0);
+    rank = (graph.coneRank outside members).order;
+    rankwalks = builtins.filter (
+      m: builtins.deepSeq (graph.reachableFrom { inherit (outside) edges; } m) true
+    ) members;
     seeded = closing stepped;
     seededtwice = closing (dF: r: builtins.seq (stepped dF r) (stepped dF r));
   };
@@ -83,6 +92,35 @@ let
       value = [ (loc (i + 1)) ];
     }) (e - 1)
   );
+  # `0` leaves harmlessly and stands before `b`, so the walk back to `b` passes the first leaving member
+  # and the components are read.
+  members = [
+    "0"
+    "b"
+  ]
+  ++ genList (i: "p${toString i}") (2 * e - 1);
+  outsideRel = {
+    "0" = [ "y" ];
+    y = [ ];
+    b = [ ];
+  }
+  // listToAttrs (
+    genList (i: {
+      name = "n${toString i}";
+      value = [ (if i + 1 == e then "b" else "n${toString (i + 1)}") ];
+    }) e
+    ++ genList (i: {
+      name = "p${toString i}";
+      value = [
+        "b"
+        "n0"
+      ];
+    }) (2 * e - 1)
+  );
+  outside = {
+    nodes = builtins.attrNames outsideRel;
+    edges = id: outsideRel.${id};
+  };
   joined = first: second: graph.compose { inherit first second; };
   stepped = dF: r: builtins.trace "STEP" (graph.unionEdges (joined dF r) (joined r dF));
   closing =

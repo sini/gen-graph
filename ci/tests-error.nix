@@ -41,6 +41,12 @@ let
   inherit (genPrelude) refusals;
   exactly = m: "^" + genPrelude.escapeRegex m + "$";
   inherit (genGraph) mkGraph coneRank;
+  rankOver =
+    nodes: rel:
+    coneRank {
+      inherit nodes;
+      edges = id: rel.${id};
+    };
 
   # a -> b -> c -> a, read as dependencies: a cone with no producers-first rank at all.
   cyclic = mkGraph {
@@ -285,6 +291,102 @@ in
         expectedError = {
           type = "ThrownError";
           msg = "^gen-graph\\.coneRank: edge target of type list on node \"a\" is not a string; cone membership needs a string target$";
+        };
+      };
+      # ── AN ORDER THAT IS NOT CERTAIN, NAMED ──
+      # Which orders refuse is asserted in `ci/tests/topo.nix`; here, that each refusal names the member
+      # and the name that leave the order open.
+      test-conerank-a-path-back-through-the-outside-names-both-members = {
+        expr =
+          (rankOver [ "a" "b" "x" ]
+            {
+              a = [ "x" ];
+              x = [ "b" ];
+              b = [ ];
+            }
+            [
+              "a"
+              "b"
+            ]
+          ).order;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-graph\\.coneRank: \"a\" depends on \"b\" through nodes outside the cone, and the cone's own edges put it first; add the nodes between them to the cone$";
+        };
+      };
+      # `q` reached x2 before `b` did, so no single walk goes from `b` to `p`: the components show it.
+      test-conerank-a-path-only-the-components-show-names-both-members = {
+        expr =
+          (rankOver [ "b" "p" "q" "z" "x1" "x2" ]
+            {
+              b = [ "x1" ];
+              x1 = [ "x2" ];
+              x2 = [ "p" ];
+              p = [ ];
+              q = [ "x2" ];
+              z = [ ];
+            }
+            [
+              "b"
+              "p"
+              "q"
+              "z"
+            ]
+          ).order;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-graph\\.coneRank: \"b\" depends on \"p\" through nodes outside the cone, and the cone's own edges put it first; add the nodes between them to the cone$";
+        };
+      };
+      test-conerank-an-unlisted-name-is-named-with-the-member-that-leads-to-it = {
+        expr =
+          (rankOver [ "a" "b" ]
+            {
+              a = [ "x" ];
+              b = [ ];
+            }
+            [
+              "a"
+              "b"
+            ]
+          ).order;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-graph\\.coneRank: \"a\" leads to \"x\", which is not in `nodes`, so whether another member of the cone must stand before \"a\" is not known$";
+        };
+      };
+      test-conerank-a-member-that-is-not-listed-is-named = {
+        expr =
+          (rankOver [ "b" ]
+            {
+              a = [ ];
+              b = [ ];
+            }
+            [
+              "a"
+              "b"
+            ]
+          ).depth;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-graph\\.coneRank: \"a\" is not in `nodes`, so whether another member of the cone must stand before it is not known$";
+        };
+      };
+      test-conerank-nodes-that-are-no-list-name-the-type = {
+        expr =
+          (rankOver { }
+            {
+              a = [ ];
+              b = [ ];
+            }
+            [
+              "a"
+              "b"
+            ]
+          ).order;
+        expectedError = {
+          type = "ThrownError";
+          msg = "^gen-graph\\.coneRank: the accessor's nodes is a set, not a list of node ids$";
         };
       };
       # LIVE CONTROL, same run: an acyclic cone through the same accessor does not refuse.

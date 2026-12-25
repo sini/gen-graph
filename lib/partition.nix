@@ -1095,5 +1095,6 @@ in
   # The unchecked cores, for another file's internal callers (P2 §p2.3.2). Not published.
   cores = {
     cycles = cyclesCore;
+    tags = lowlinkTags;
   };
 }
