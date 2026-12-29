@@ -33,8 +33,9 @@
 # `canReach`, `selfReachable` and `pathsBetween` (and `coScc`, `global.nix`) test the record once:
 # one that carries `nodes` goes to that file, imported inside the branch, which answers what the
 # listed edges settle and refuses the rest. A record without `nodes` pays one environment slot for
-# the test, builds nothing there, and keeps the walks written here. `ancestorsOf`, `hoistEdges`,
-# `reachableVia` and `selfReachableVia` take no such branch.
+# the test, builds nothing there, and keeps the walks written here. `ancestorsOf` takes no such
+# branch. `hoistEdges` always holds `nodes`, and marks the names it does not list for `reachableVia` and
+# `selfReachableVia`.
 { prelude }:
 let
   inherit (prelude) door;
@@ -355,10 +356,8 @@ let
   #
   # `hoistEdges` reads the accessor over `nodes` ONCE and keeps each node's successors already
   # in `genericClosure`'s item shape, so a visit READS a list the caller built rather than
-  # allocating one. It returns the successor function itself, not the map, because the map's
-  # key set is not the set of ids a traversal may expand: an id outside `nodes` falls back to
-  # the accessor, so the reachable set is a function of `edges` exactly as it is above and the
-  # wrapping cannot silently truncate a walk that leaves the enumerated node set.
+  # allocating one. It returns the successor function itself, not the map, because the map's key set
+  # is not the set of ids a traversal may meet: a lookup outside it must refuse, not read as "no edges".
   #
   # ★ EAGER IN THE NODE SET, LAZY IN EACH NODE'S EDGES. `builtins.listToAttrs` does not force
   # its values, so what is built up front is a Θ(n) SPINE of unforced thunks; a node's `edges`
@@ -383,10 +382,66 @@ let
   # 3n + 1 on `chain`/`fleet`, 3n on `cycle` and 2n + 2 on `complete`, where nothing is unreached
   # at all. So such a caller binds the operators above
   # instead: `dependentsOf` (`lib/global.nix`) is that caller and says so at its own definition.
-  hoistEdges = accessorDoor "hoistEdges" [
-    "edges"
-    "nodes"
-  ] hoistEdgesCore;
+  # ── A NAME `nodes` DOES NOT LIST ──
+  # Its edges are unknown, so the published door never asks for them. An item naming one carries
+  # `__unlistedFrom`, the listed node that points at it. The name is reserved: an item may carry any other
+  # field, and a caller's own is ignored, as it always was. The mark travels with the item through a
+  # caller's own filter, and `closureVia` stops there. Asked directly for such a name, the successor function
+  # refuses. A caller that rebuilds the items drops the marks: a lookup that still goes through the successor
+  # function then refuses, and a copy with its own fallback for a missing name does not, so its answer is
+  # short. A mark means "not listed by the `hoistEdges` that made it": two graphs walked as one are hoisted
+  # once, with both lists.
+  # The partition arms take `cores.hoistEdges` below: their finisher refuses every missing name itself.
+  hoistEdges =
+    accessorDoor "hoistEdges"
+      [
+        "edges"
+        "nodes"
+      ]
+      (
+        { edges, nodes, ... }:
+        let
+          e = edgesAccessor "hoistEdges" edges;
+          toKey = attrKey "hoistEdges";
+          wrap =
+            id:
+            map
+              (
+                t:
+                if
+                  !(isString t)
+                  || wrapped ? ${if builtins.hasContext t then builtins.unsafeDiscardStringContext t else t}
+                then
+                  { key = t; }
+                else
+                  {
+                    key = t;
+                    __unlistedFrom = id;
+                  }
+              )
+              (
+                let
+                  es = e id;
+                in
+                if builtins.isList es then es else throw (notEdgeList "hoistEdges" id es)
+              );
+          wrapped = builtins.listToAttrs (
+            map (id: {
+              name = toKey id;
+              value = wrap id;
+            }) nodes
+          );
+        in
+        id:
+        wrapped.${
+          if isString id then
+            (if builtins.hasContext id then builtins.unsafeDiscardStringContext id else id)
+          else
+            throw (notAnIdentifier "hoistEdges" id)
+        } or ((import ./settled.nix { inherit prelude; }).notListed "hoistEdges" id
+          "what ${renderId id} reaches"
+        )
+      );
   hoistEdgesCore =
     { edges, nodes, ... }:
     let
@@ -418,8 +473,11 @@ let
   # `succ` is a hoisted successor function — `hoistEdges accessor`, or that composed with a
   # per-round restriction, which is how a caller whose accessor narrows between traversals
   # still hoists the part that does not (`lib/partition.nix`, the worklist arm).
+  #
+  # An item that carries `__unlistedFrom` is a name whose edges are unknown (`hoistEdges`): it enters the
+  # closure and is not expanded. `atOpen startId item` is what the door does on meeting one, a refusal or `[ ]`.
   closureVia =
-    who: succ: startId:
+    who: atOpen: succ: startId:
     let
       want = "a list of { key = <node id>; }";
       s = callableAt who "succ" want succ;
@@ -459,7 +517,9 @@ let
           xs = s item.key;
           ks = builtins.catAttrs "key" xs;
         in
-        if
+        if item ? __unlistedFrom then
+          atOpen startId item
+        else if
           builtins.isList xs
           && builtins.all builtins.isAttrs xs
           && builtins.length ks == builtins.length xs
@@ -472,16 +532,37 @@ let
 
   # The hoisted readings of `reachableFrom` and `selfReachable`: same closure, same exclusion
   # of the start, same self-reappearance test, with the wrapping lifted out of the operator.
+  reachableClosure = closureVia "reachableVia" (
+    startId: item: openItem "reachableVia" item "what else ${renderId startId} reaches"
+  );
   reachableVia =
     succ: startId:
     builtins.seq (identifier "reachableVia" startId) (
-      builtins.filter (id: id != startId) (map (r: r.key) (closureVia "reachableVia" succ startId))
+      builtins.filter (id: id != startId) (map (r: r.key) (reachableClosure succ startId))
     );
+  openItem =
+    who: item: unknown:
+    (import ./settled.nix { inherit prelude; }).unsettled who item.__unlistedFrom item.key unknown;
 
+  # A yes over listed edges is sound, so it is read before the open names are: they turn a "no" into a
+  # refusal and nothing else.
+  selfClosure = closureVia "selfReachableVia" (_: _: [ ]);
   selfReachableVia =
     succ: id:
     builtins.seq (identifier "selfReachableVia" id) (
-      builtins.any (r: r.key == id) (closureVia "selfReachableVia" succ id)
+      let
+        items = selfClosure succ id;
+      in
+      builtins.any (r: r.key == id) items
+      || (
+        builtins.catAttrs "__unlistedFrom" items != [ ]
+        && (
+          let
+            item = builtins.head (builtins.filter (x: x ? __unlistedFrom) items);
+          in
+          openItem "selfReachableVia" item "whether ${renderId item.key} leads to ${renderId id}"
+        )
+      )
     );
 in
 {

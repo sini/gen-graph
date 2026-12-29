@@ -487,17 +487,10 @@ in
       };
     };
 
-    # ── THE WRAP MUST NOT NARROW THE WALK ──
-    # `hoistEdges` reads the accessor over `nodes`, but a traversal may leave that set: an
-    # accessor whose `edges` answers for an id the caller did not enumerate is legal, and the
-    # unhoisted operators follow it. The fallback in `hoistEdges` is what keeps that true.
-    #
-    # ★ THE UNENUMERATED NODE MUST ITSELF HAVE AN OUT-EDGE, and this cell was WRONG before it
-    # did. With `c` a leaf, a wrap without the fallback answers `[ ]` for `c` and the accessor
-    # answers `[ ]` too, so the two arms agree and the cell passes with the fallback deleted —
-    # a predicate that could not have matched. `c -> d` is what makes the difference observable:
-    # dropping the fallback loses `d`.
-    test-hoist-follows-edges-outside-the-enumerated-node-set = {
+    # ── THE WRAP NEVER SHORTENS A WALK IN SILENCE ──
+    # `c` is not in `nodes`, and the accessor would answer for it. The hoisted walk does not ask, and
+    # refuses; `[ "b" "c" ]` would be the silent short answer. A record without `nodes` follows `c`.
+    test-hoist-refuses-to-walk-past-the-enumerated-node-set = {
       expr =
         let
           dangling = {
@@ -515,18 +508,15 @@ in
               }
               .${id} or [ ];
           };
+          walked = reachableVia (hoistEdges dangling) "a";
         in
         {
-          hoisted = reachableVia (hoistEdges dangling) "a";
-          shipped = reachableFrom { inherit (dangling) edges; } "a";
+          hoisted = (builtins.tryEval (builtins.deepSeq walked walked)).success;
+          withoutNodes = reachableFrom { inherit (dangling) edges; } "a";
         };
       expected = {
-        hoisted = [
-          "b"
-          "c"
-          "d"
-        ];
-        shipped = [
+        hoisted = false;
+        withoutNodes = [
           "b"
           "c"
           "d"
