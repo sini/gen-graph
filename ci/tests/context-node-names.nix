@@ -371,7 +371,7 @@ in
     };
     # F1
     test-compose-through-a-context-carrying-midpoint = {
-      expr = compose {
+      expr = compose { nodes = [ x ]; } {
         first = {
           a = [ x ];
         };

@@ -156,7 +156,7 @@
         let
           em = graph.materialize g;
         in
-        graph.compose {
+        graph.compose { inherit (g) nodes; } {
           first = em;
           second = em;
         };

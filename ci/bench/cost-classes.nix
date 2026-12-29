@@ -481,15 +481,14 @@ let
     { edges, nodes, ... }:
     let
       mat = g.materialize { inherit edges nodes; };
+      over = g.compose { inherit nodes; };
     in
     g.fixpoint { } (
       current:
-      g.unionEdges current (
-        g.compose {
-          first = current;
-          second = mat;
-        }
-      )
+      g.unionEdges current (over {
+        first = current;
+        second = mat;
+      })
     ) mat;
 
   # ── THE DEDUP'S OWN COST, AT A FIXED L ──

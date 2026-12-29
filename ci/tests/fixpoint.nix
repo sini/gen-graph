@@ -27,9 +27,18 @@ let
     if r.success then lib.mapAttrs (_: builtins.sort builtins.lessThan) r.value else null;
   joined =
     first: second:
-    compose {
-      inherit first second;
-    };
+    compose
+      {
+        nodes = [
+          "a"
+          "b"
+          "c"
+          "d"
+        ];
+      }
+      {
+        inherit first second;
+      };
   bothSided = dF: acc: unionEdges (joined dF acc) (joined acc dF);
   oneSided =
     edges: dF: _acc:
@@ -139,7 +148,7 @@ in
       expr =
         let
           mat = materialize fixtures.chain;
-          comp = compose {
+          comp = compose { inherit (fixtures.chain) nodes; } {
             first = mat;
             second = mat;
           };
@@ -151,7 +160,7 @@ in
       expr =
         let
           mat = materialize fixtures.chain;
-          comp = compose {
+          comp = compose { inherit (fixtures.chain) nodes; } {
             first = mat;
             second = mat;
           };
@@ -285,14 +294,14 @@ in
       expected = true;
     };
     test-compose-empty = {
-      expr = compose {
+      expr = compose { nodes = [ ]; } {
         first = { };
         second = { };
       };
       expected = { };
     };
     test-compose-with-empty = {
-      expr = compose {
+      expr = compose { nodes = [ "b" ]; } {
         first = {
           a = [ "b" ];
         };
@@ -339,7 +348,7 @@ in
             frontier = mat;
             step =
               dF: _:
-              compose {
+              compose { inherit (fixtures.chain) nodes; } {
                 first = dF;
                 second = mat;
               };
@@ -357,7 +366,7 @@ in
             frontier = mat;
             step =
               dF: _:
-              compose {
+              compose { inherit (fixtures.diamond) nodes; } {
                 first = dF;
                 second = mat;
               };
@@ -374,10 +383,17 @@ in
         frontier = { };
         step =
           dF: _:
-          compose {
-            first = dF;
-            second = { };
-          };
+          compose
+            {
+              nodes = [
+                "a"
+                "b"
+              ];
+            }
+            {
+              first = dF;
+              second = { };
+            };
       };
       expected = {
         a = [ "b" ];
@@ -418,7 +434,7 @@ in
                 frontier = mat;
                 step =
                   dF: _:
-                  compose {
+                  compose { inherit (g) nodes; } {
                     first = dF;
                     second = mat;
                   };
@@ -552,7 +568,7 @@ in
             frontier = mat;
             step =
               dF: _:
-              compose {
+              compose { inherit (fixtures.chain) nodes; } {
                 first = dF;
                 second = mat;
               };

@@ -511,7 +511,7 @@ in
               (
                 cur:
                 genGraph.unionEdges cur (
-                  genGraph.compose {
+                  genGraph.compose { inherit (fork) nodes; } {
                     first = cur;
                     second = (genGraph.materialize fork);
                   }
@@ -672,7 +672,7 @@ in
               frontier = mat;
               step =
                 dF: _:
-                genGraph.compose {
+                genGraph.compose { inherit (fork) nodes; } {
                   first = dF;
                   second = mat;
                 };
@@ -697,9 +697,19 @@ in
       let
         joined =
           first: second:
-          genGraph.compose {
-            inherit first second;
-          };
+          genGraph.compose
+            {
+              nodes = [
+                "a"
+                "b"
+                "c"
+                "d"
+                "e"
+              ];
+            }
+            {
+              inherit first second;
+            };
         bothSided = dF: acc: genGraph.unionEdges (joined dF acc) (joined acc dF);
         path4 = {
           a = [ "b" ];
@@ -2533,6 +2543,84 @@ in
         ]) G.closureClass
       );
 
+    # `compose`'S FIRST STEP refuses before anything is composed: the two maps without `nodes`, all three
+    # in one record, an empty record, and `nodes` that is no list.
+    flake.testsError.settled-compose.test-compose-refuses-the-two-maps-without-nodes = {
+      expr = genGraph.compose {
+        first = { };
+        second = { };
+      };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-graph\\.compose: takes `\\{ nodes; \\}` first and then `\\{ first; second; \\}`\\. .*";
+      };
+    };
+    flake.testsError.settled-compose.test-compose-refuses-the-three-in-one-record = {
+      expr = genGraph.compose {
+        first = { };
+        second = { };
+        nodes = [ ];
+      };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-graph\\.compose: takes `\\{ nodes; \\}` first and then `\\{ first; second; \\}`\\. .*";
+      };
+    };
+    flake.testsError.settled-compose.test-compose-refuses-an-unknown-field-beside-nodes = {
+      expr = genGraph.compose {
+        nodes = [ ];
+        node = [ ];
+      };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-graph\\.compose: 'node' is not an option of this door; .*accepted: 'nodes'.*";
+      };
+    };
+    flake.testsError.settled-compose.test-compose-refuses-nodes-beside-the-maps = {
+      expr = genGraph.compose { nodes = [ ]; } {
+        first = { };
+        second = { };
+        nodes = [ ];
+      };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-graph\\.compose: `nodes` is given in the first step, .*";
+      };
+    };
+    flake.testsError.settled-compose.test-compose-without-nodes-says-what-they-are = {
+      expr = genGraph.compose { };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-graph\\.compose: .* `nodes` are the names whose edges `second` holds, listed whether or not they have any: .* For one graph composed with itself, pass that graph's `nodes`$";
+      };
+    };
+    flake.testsError.settled-compose.test-compose-refuses-nodes-that-are-no-list = {
+      expr = genGraph.compose { nodes = 1; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-graph\\.compose: `nodes` is a int, not a list of node ids$";
+      };
+    };
+    # The refusal names the row and the middle name.
+    flake.testsError.settled-compose.test-compose-names-the-row-and-the-gap = {
+      expr = builtins.deepSeq (genGraph.compose
+        {
+          nodes = [
+            "api"
+            "db"
+          ];
+        }
+        {
+          first.web = [ "apii" ];
+          second.api = [ "db" ];
+        }
+      ) true;
+      expectedError = {
+        type = "ThrownError";
+        msg = "gen-graph\\.compose: \"web\" leads to \"apii\", which is not in `nodes`";
+      };
+    };
+
     # THE HOISTED WALKS: the same refusals, from the mark `hoistEdges` puts on an item.
     flake.testsError.settled-hoist =
       let
@@ -2643,8 +2731,8 @@ in
         test-materialize-names-the-gap-in-its-own-row = names "materialize" "web" "apii" (
           (G.materialize typo).apii
         );
-        test-compose-names-the-gap-through-the-row = names "materialize" "web" "apii" (
-          (G.compose {
+        test-compose-over-materialize-names-the-gap = names "compose" "web" "apii" (
+          (G.compose { inherit (typo) nodes; } {
             first = G.materialize typo;
             second = G.materialize typo;
           }).web

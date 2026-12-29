@@ -20,6 +20,10 @@
 #   direct    directDependentsOf
 #   perapp    dependentsOf RE-APPLIED to the accessor per seed: the live control, whose index is
 #             built once per target by construction, so its counters must read the quadratic class.
+#   composed  `compose { nodes; }` held across 2e + 1 compositions of one row each, over 2e + 1 listed
+#             names. e ∈ { 64, 128, 256 }.
+#   composedeach  the same with the first step re-applied per composition: the live control for
+#             `composed`, same e.
 #   rank      `coneRank` where 2e − 1 members each leave the cone into one outside chain of e names,
 #             which leads back to a member that stands first. The answer is the cone, 2e + 1 members.
 #             e ∈ { 256, 512, 1024 }.
@@ -78,6 +82,8 @@ let
       cone (s: f s (_: true));
     direct = cone (graph.directDependentsOf acc);
     perapp = cone (s: graph.dependentsOf acc s);
+    composed = map (rowOver (graph.compose { nodes = listed; })) listed;
+    composedeach = map (row: rowOver (graph.compose { nodes = listed; }) row) listed;
     through = graph.cycleThrough { edges = chain; } (v 0);
     rank = (graph.coneRank outside members).order;
     rankwalks = builtins.filter (
@@ -86,6 +92,14 @@ let
     seeded = closing stepped;
     seededtwice = closing (dF: r: builtins.seq (stepped dF r) (stepped dF r));
   };
+  # one row composed per listed name, each over a map without rows
+  listed = genList loc (2 * e + 1);
+  rowOver =
+    join: name:
+    join {
+      first.s = [ name ];
+      second = { };
+    };
   path = listToAttrs (
     genList (i: {
       name = loc i;
@@ -121,7 +135,8 @@ let
     nodes = builtins.attrNames outsideRel;
     edges = id: outsideRel.${id};
   };
-  joined = first: second: graph.compose { inherit first second; };
+  over = graph.compose { nodes = genList loc e; };
+  joined = first: second: over { inherit first second; };
   stepped = dF: r: builtins.trace "STEP" (graph.unionEdges (joined dF r) (joined r dF));
   closing =
     step:

@@ -305,7 +305,7 @@ in
       forgetLabels = labeledRow G.forgetLabels;
       labeledTranspose = labeledRow G.labeledTranspose;
       compose = {
-        step = G.compose;
+        step = G.compose { nodes = [ ]; };
         good = {
           first = { };
           second = { };

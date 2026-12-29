@@ -577,15 +577,15 @@ in
       };
       test-compose-over-materialize-refuses-only-the-row-the-gap-leaves-open = {
         expr = map attempt [
-          (G.compose {
+          (G.compose { inherit (first) nodes; } {
             first = G.materialize first;
             second = G.materialize first;
           }).a
-          (G.compose {
+          (G.compose { inherit (first) nodes; } {
             first = G.materialize first;
             second = G.materialize first;
           }).b
-          (G.compose {
+          (G.compose { inherit (twin) nodes; } {
             first = G.materialize twin;
             second = G.materialize twin;
           })
@@ -628,7 +628,7 @@ in
       test-a-refusing-row-and-the-edge-map-operators = {
         expr = map attempt [
           (G.intersectEdges mixed hand)
-          (G.compose {
+          (G.compose { inherit (mixedGraph) nodes; } {
             first = mixed;
             second = mixed;
           }).c
@@ -639,7 +639,7 @@ in
           (G.fixpoint { } (
             current:
             G.unionEdges current (
-              G.compose {
+              G.compose { inherit (mixedGraph) nodes; } {
                 first = current;
                 second = mixed;
               }
@@ -650,7 +650,7 @@ in
             frontier = mixed;
             step =
               dF: _acc:
-              G.compose {
+              G.compose { inherit (mixedGraph) nodes; } {
                 first = dF;
                 second = mixed;
               };

@@ -17,6 +17,10 @@
 # bytes (envs + list + sets + values): linear reads 2, quadratic 4. Measured on upstream Nix
 # 2.35.6, thunks: 2.00 with the binding at the accessor, 3.59 with it under the target.
 #
+# ★ THE CELL: `compose { nodes; }` HELD ACROSS COMPOSITIONS BUILDS ONE LISTED SET, by the same ratio on
+# thunks and on bytes. The set is Θ(n), so built per composition it is Θ(n) for every row composed, and
+# the control `composedeach` must read so on bytes: `listToAttrs` allocates it without a thunk per name.
+#
 # ★ THE CELL: `coneRank` JUDGES ITS ORDER IN LINEAR TIME. 2e − 1 members that each leave the cone into
 # one shared chain of e names are held to the same ratio, on thunks and on bytes; one walk per member
 # is quadratic, and the control `rankwalks` must read so.
@@ -142,6 +146,12 @@
           sized perapp
           linear thunks && die perapp "the control's thunks read linear ($c_thunks_8 / $c_thunks_16 / $c_thunks_32): the counter does not discriminate"
           linear bytes && die perapp "the control's bytes read linear ($c_bytes_8 / $c_bytes_16 / $c_bytes_32): the counter does not discriminate"
+          # compose's listed set is built once per `compose { nodes; }`, however many maps it then composes.
+          sized composed 8
+          linear thunks || die composed "thunks grow faster than linear in the compositions: $c_thunks_8 / $c_thunks_16 / $c_thunks_32 (a listed set built per composition)"
+          linear bytes || die composed "bytes grow faster than linear in the compositions: $c_bytes_8 / $c_bytes_16 / $c_bytes_32 (a listed set built per composition)"
+          sized composedeach 8
+          linear bytes && die composedeach "the control's bytes read linear ($c_bytes_8 / $c_bytes_16 / $c_bytes_32): the counter does not discriminate"
           # coneRank judges its order in one pass over what the exits reach, however many members leave.
           # The sizes hold one depth of the component pass's 8-way trie, whose next level is a step of its own.
           sized rank 32
@@ -187,8 +197,8 @@
           stepCalls seeded-5 10 4
           stepCalls seededtwice-5 10 8
           # 0/0 is a false pass: the runner must have executed every cell above.
-          [ "$ran" = "27" ] || die runner "expected 27 evaluations, ran $ran"
-          echo "tests-process: 27 cells, every exit read unpiped, every count read from its own process" > "$out"
+          [ "$ran" = "33" ] || die runner "expected 33 evaluations, ran $ran"
+          echo "tests-process: 33 cells, every exit read unpiped, every count read from its own process" > "$out"
         ''
         + ''
           cat "$out"
