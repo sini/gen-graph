@@ -2580,6 +2580,47 @@ in
       };
     };
 
+    # THE HOISTED WALKS: the same refusals, from the mark `hoistEdges` puts on an item.
+    flake.testsError.settled-hoist =
+      let
+        G = genGraph;
+        succ = G.hoistEdges {
+          nodes = [
+            "web"
+            "api"
+            "db"
+          ];
+          edges =
+            id:
+            if id == "apii" || id == "zz" then
+              throw "an unlisted name's edges were read"
+            else
+              {
+                web = [ "apii" ];
+                api = [ "db" ];
+              }
+              .${id} or [ ];
+        };
+        refused = msg: expr: {
+          expr = builtins.deepSeq expr true;
+          expectedError = {
+            type = "ThrownError";
+            inherit msg;
+          };
+        };
+      in
+      {
+        test-reachableVia-names-the-gap = refused "gen-graph\\.reachableVia: \"web\" leads to \"apii\", which is not in `nodes`" (
+          G.reachableVia succ "web"
+        );
+        test-selfReachableVia-names-the-gap = refused "gen-graph\\.selfReachableVia: \"web\" leads to \"apii\", which is not in `nodes`" (
+          G.selfReachableVia succ "web"
+        );
+        test-hoistEdges-names-an-unlisted-lookup = refused "gen-graph\\.hoistEdges: \"zz\" is not in `nodes`" (
+          G.reachableVia succ "zz"
+        );
+      };
+
     # THE FORWARD WALKS, GIVEN `nodes`: the refusal names the door the caller applied, a listed node
     # that leads to the missing name, and that name; an unlisted start is named alone. Which answers
     # are refused is `tests/settled-walks.nix`.
