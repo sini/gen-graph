@@ -6,9 +6,10 @@ let
     callableAt
     keyedAttrs
     renderId
+    say
     within
     ;
-  inherit (import ./settled.nix { inherit prelude; }) unsettled;
+  inherit (import ./settled.nix { inherit prelude; }) listedSet unsettled;
 
   # An edge map is `{ from = [ to … ]; }`: a set whose values are lists. The value test is a primop
   # predicate, so it costs no lambda call; the key is found only on the refusal path.
@@ -357,16 +358,63 @@ let
       _from: targets: prelude.unique (prelude.concatMap (mid: e2.${toKey mid} or [ ]) targets)
     ) e1;
   # Relational composition is not commutative, so its two operands are ONE record whose field names
-  # carry what the argument order did (P2, R7 (b)): `compose { first; second; }` follows `first`'s
+  # carry what the argument order did (P2, R7 (b)): `compose { first; second; nodes; }` follows `first`'s
   # edges, then `second`'s.
-  compose = door {
-    name = "gen-graph.compose";
-    required = [
-      "first"
-      "second"
-    ];
-    open = true;
-  } (r: composeAs "compose" r.first r.second);
+  #
+  # `nodes` ARE THE NAMES WHOSE EDGES `second` HOLDS, AND THEY ARE REQUIRED. An edge map does not say which
+  # names it covers: `unionEdges` keeps no row for a name without edges, so an absent row may be a listed
+  # name with none or a name nobody listed. The first adds nothing; through the second the path is
+  # unknown, so that row refuses. A row `second` holds for a name `nodes` leaves out is not believed.
+  compose = composeDoor // {
+    # The contract refuses a missing field by its name alone, which does not say what `nodes` is.
+    __functor =
+      _: r:
+      if builtins.isAttrs r && r ? first && r ? second && !(r ? nodes) then
+        throw (
+          say "compose" "required field 'nodes' is missing: the names whose edges `second` holds, listed whether or not they have any. Without it, a path through a name `second` was never told about would be dropped in silence. For one graph composed with itself, pass that graph's `nodes`"
+        )
+      else
+        composeDoor r;
+  };
+  composeDoor =
+    door
+      {
+        name = "gen-graph.compose";
+        required = [
+          "first"
+          "second"
+          "nodes"
+        ];
+        open = true;
+      }
+      (
+        {
+          first,
+          second,
+          nodes,
+          ...
+        }:
+        let
+          toKey = attrKey "compose";
+          listed =
+            if builtins.isList nodes then
+              listedSet "compose" nodes
+            else
+              throw (say "compose" "`nodes` is a ${builtins.typeOf nodes}, not a list of node ids");
+        in
+        prelude.mapAttrs (
+          from: targets:
+          prelude.unique (
+            prelude.concatMap (
+              mid:
+              if listed ? ${if builtins.isString mid && !(builtins.hasContext mid) then mid else toKey mid} then
+                second.${toKey mid} or [ ]
+              else
+                unsettled "compose" from mid "what ${renderId from} reaches through it"
+            ) targets
+          )
+        ) first
+      );
 
   # ── THE CLOSURE CLASS, ENUMERATED ──
   #

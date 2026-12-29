@@ -227,10 +227,11 @@ This is useful for diagram clarity — show only the essential structure, hide r
 twoHop = graph.compose {
   first = (graph.materialize g);
   second = (graph.materialize g);
+  inherit (g) nodes;
 };
 ```
 
-Over `materialize`'s maps a name missing from `nodes` has a row that refuses, so the composed row whose path goes through it refuses rather than dropping the path. This is the engine behind `transitiveClosure` — iterating `compose` to fixpoint computes all transitive edges. But it's also a public API: you might compose a "depends-on" graph with a "deployed-on" graph to find "what hardware does this service indirectly use?"
+`nodes` are the names whose edges `second` holds. A composed row whose path goes through any other name refuses rather than dropping the path. This is the engine behind `transitiveClosure` — iterating `compose` to fixpoint computes all transitive edges. But it's also a public API: you might compose a "depends-on" graph with a "deployed-on" graph to find "what hardware does this service indirectly use?"
 
 ## Filtering: select and selectEdges
 

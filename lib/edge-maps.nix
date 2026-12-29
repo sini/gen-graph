@@ -39,8 +39,8 @@ let
       open = true;
     };
   # A target `nodes` does not list gets a row that refuses (`withMissingRows`), as the closure and
-  # reduction maps do: an absent row would read as "points at nothing", and `compose` would drop
-  # the path through it. Finding the missing names reads every row, so any row read forces the
+  # reduction maps do: an absent row would read as "points at nothing", and a reader of the map would
+  # drop the path through it. Finding the missing names reads every row, so any row read forces the
   # whole map. `threaded.materialize` stays unguarded: its callers find the missing names
   # themselves (`fixpoint.nix`, `settledRows`).
   materialize =

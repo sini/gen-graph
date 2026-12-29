@@ -29,6 +29,12 @@ let
     first: second:
     compose {
       inherit first second;
+      nodes = [
+        "a"
+        "b"
+        "c"
+        "d"
+      ];
     };
   bothSided = dF: acc: unionEdges (joined dF acc) (joined acc dF);
   oneSided =
@@ -142,6 +148,7 @@ in
           comp = compose {
             first = mat;
             second = mat;
+            inherit (fixtures.chain) nodes;
           };
         in
         builtins.sort builtins.lessThan (comp."a" or [ ]);
@@ -154,6 +161,7 @@ in
           comp = compose {
             first = mat;
             second = mat;
+            inherit (fixtures.chain) nodes;
           };
         in
         comp."d" or [ ];
@@ -288,6 +296,7 @@ in
       expr = compose {
         first = { };
         second = { };
+        nodes = [ ];
       };
       expected = { };
     };
@@ -297,6 +306,7 @@ in
           a = [ "b" ];
         };
         second = { };
+        nodes = [ "b" ];
       };
       expected = {
         a = [ ];
@@ -342,6 +352,7 @@ in
               compose {
                 first = dF;
                 second = mat;
+                inherit (fixtures.chain) nodes;
               };
           };
         in
@@ -360,6 +371,7 @@ in
               compose {
                 first = dF;
                 second = mat;
+                inherit (fixtures.diamond) nodes;
               };
           };
         in
@@ -377,6 +389,10 @@ in
           compose {
             first = dF;
             second = { };
+            nodes = [
+              "a"
+              "b"
+            ];
           };
       };
       expected = {
@@ -421,6 +437,7 @@ in
                   compose {
                     first = dF;
                     second = mat;
+                    inherit (g) nodes;
                   };
               };
               tc = transitiveClosure { } g;
@@ -555,6 +572,7 @@ in
               compose {
                 first = dF;
                 second = mat;
+                inherit (fixtures.chain) nodes;
               };
           }
         )).success;

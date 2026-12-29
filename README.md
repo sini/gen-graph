@@ -433,7 +433,8 @@ c.depth             # → 3
 | `reachableFrom`, `reachableWhere`                              | Given `nodes`: refuses when a missing name is reached, and otherwise answers. `reachableWhere` refuses before calling `pred`, so it refuses even where `pred` would have rejected every missing name. A start that is not listed refuses.                                                                                                              |
 | `pathsBetween`                                                 | Given `nodes`: refuses when the walk would have to go through a missing name. A path may end on one, and `pathsBetween g x x` is `[ [ x ] ]` for any `x`. A start that is not listed otherwise refuses.                                                                                                                                                |
 | `coScc`                                                        | Given `nodes`: combines its two walks. Either one settling "cannot reach" answers `false`, both reaching answers `true`, and only otherwise does it refuse. So a name that is not listed refuses only when the other walk does not settle the answer.                                                                                                  |
-| `materialize`                                                  | Each missing name gets a row that refuses when it is read, so `compose` over two such maps refuses exactly the rows whose path goes through it. Finding the missing names reads every row, so reading any one row reads every node's edges (below).                                                                                                    |
+| `materialize`                                                  | Each missing name gets a row that refuses when it is read. Finding the missing names reads every row, so reading any one row reads every node's edges (below).                                                                                                                                                                                         |
+| `compose`                                                      | Takes `nodes` always: the names whose edges `second` holds. A row that goes through any other name refuses; the others answer.                                                                                                                                                                                                                         |
 | `coneRank`                                                     | Refuses when a cone member that is not last in the order is not listed, or reaches a missing name through nodes outside the cone: that name may lead to a later member. Otherwise it answers (*Ordering*, below).                                                                                                                                      |
 | the partition family                                           | Refuses any missing name (above).                                                                                                                                                                                                                                                                                                                      |
 
@@ -444,7 +445,7 @@ What this does not cover:
 - `reachableFrom`, `reachableWhere`, `canReach`, `coScc`, `selfReachable` and `pathsBetween` given a record **without** `nodes` cannot tell a typo from a real name without edges, and keep their open walks. A "yes" is sound for the edges given. A "no", or a list's end, is only as good as what `edges` says about names you did not list.
 - Given `nodes`, those walks no longer ask the edge function about a name it does not list, so a "yes" that went through such a name (`a → x → b`, `x` unlisted, `edges` answering for `x`) refuses. List the name, or pass the record without `nodes`.
 - `reachableVia`, `selfReachableVia` and `cycleThrough` are given no `nodes`, so they cannot tell a typo from a real name without edges, and `hoistEdges` expands an unlisted target through the accessor. A "yes" is sound for the edges given. A "no", or a list's end, is only as good as what `edges` says about names you did not list.
-- `compose` over a map built by hand: an absent row means "no edges" there, so a path through a name without a row is dropped. Over `materialize`'s maps it refuses instead (above).
+- `compose` trusts `nodes`: a name you list, and `second` has no row for, has no edges.
 - `coneRank` trusts `edges` about the names it does list: an accessor that answers `[ ]` for a listed name by mistake still gets a wrong order.
 - No query sees an edge that enters from a node nobody mentions.
 
@@ -898,7 +899,7 @@ materializeParents : { parent, nodes, ... } → { id → id }
 ```
 fixpoint            : { maxIter?, refusal? } → step → seed → edgeMap
 seededFixpoint      : { maxIter? } → { seed, frontier, step } → edgeMap
-compose             : { first, second } → edgeMap
+compose             : { first, second, nodes } → edgeMap
 closureClass        : [ surfaceName ]
 closureOf           : surfaceName → { maxIter? } → { edges, nodes, ... } → edgeMap
 transitiveClosure   : { maxIter? } → { edges, nodes, ... } → edgeMap
@@ -923,6 +924,7 @@ construction, so an unconverged closure at the cap is depth and nothing else.
 closure = graph.fixpoint { } (current: graph.unionEdges current (graph.compose {
   first = current;
   second = (graph.materialize g);
+  inherit (g) nodes;
 })) (graph.materialize g);
 ```
 
@@ -963,13 +965,14 @@ closure = graph.seededFixpoint { } {
   step     = dF: _acc: graph.compose {
     first = dF;
     second = mat;
+    inherit (g) nodes;
   };
 };
 ```
 
 The same holds here: with a name missing from `nodes`, the seed carries a refusing row and the run refuses as a whole, where `transitiveClosure` answers the settled rows.
 
-**`compose { first; second; }`** — relational composition of two edge maps. For each `a → b` in `first` and `b → c` in `second`, emits `a → c`. Composition is not commutative, so the two maps are one record whose field names carry the order.
+**`compose { first; second; nodes; }`** — relational composition of two edge maps. For each `a → b` in `first` and `b → c` in `second`, emits `a → c`. Composition is not commutative, so the two maps are one record whose field names carry the order. `nodes` are the names whose edges `second` holds, and they are required, because an edge map does not say which names it covers. A row that goes through any other name refuses; a listed name without a row has no edges. For one graph composed with itself, pass that graph's `nodes`. They are read into a set once per call, Θ(n), so a step that calls `compose` every round pays it every round.
 
 **`transitiveClosure { maxIter ? 1000; } g`** — full transitive closure as an edge map. Materializes `g`, then iterates `compose` to fixpoint. A row that reaches a name missing from `nodes` refuses (*A name `nodes` does not list*).
 

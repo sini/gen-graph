@@ -378,6 +378,7 @@ in
         second = {
           x = [ "b" ];
         };
+        nodes = [ x ];
       };
       expected = {
         a = [ "b" ];

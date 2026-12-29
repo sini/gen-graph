@@ -580,14 +580,17 @@ in
           (G.compose {
             first = G.materialize first;
             second = G.materialize first;
+            inherit (first) nodes;
           }).a
           (G.compose {
             first = G.materialize first;
             second = G.materialize first;
+            inherit (first) nodes;
           }).b
           (G.compose {
             first = G.materialize twin;
             second = G.materialize twin;
+            inherit (twin) nodes;
           })
         ];
         expected = [
@@ -631,6 +634,7 @@ in
           (G.compose {
             first = mixed;
             second = mixed;
+            inherit (mixedGraph) nodes;
           }).c
           (G.unionEdges mixed hand)
           (G.differenceEdges hand mixed)
@@ -642,6 +646,7 @@ in
               G.compose {
                 first = current;
                 second = mixed;
+                inherit (mixedGraph) nodes;
               }
             )
           ) mixed)
@@ -653,6 +658,7 @@ in
               G.compose {
                 first = dF;
                 second = mixed;
+                inherit (mixedGraph) nodes;
               };
           })
           (G.transitiveClosure { } mixedGraph).c

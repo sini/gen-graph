@@ -514,6 +514,7 @@ in
                   genGraph.compose {
                     first = cur;
                     second = (genGraph.materialize fork);
+                    inherit (fork) nodes;
                   }
                 )
               )
@@ -675,6 +676,7 @@ in
                 genGraph.compose {
                   first = dF;
                   second = mat;
+                  inherit (fork) nodes;
                 };
             };
             tc = genGraph.transitiveClosure { } fork;
@@ -699,6 +701,13 @@ in
           first: second:
           genGraph.compose {
             inherit first second;
+            nodes = [
+              "a"
+              "b"
+              "c"
+              "d"
+              "e"
+            ];
           };
         bothSided = dF: acc: genGraph.unionEdges (joined dF acc) (joined acc dF);
         path4 = {
@@ -2533,6 +2542,44 @@ in
         ]) G.closureClass
       );
 
+    # `compose` WITHOUT `nodes` says what the field is, before anything is composed.
+    flake.testsError.settled-compose.test-compose-without-nodes-says-what-they-are = {
+      expr = genGraph.compose {
+        first = { };
+        second = { };
+      };
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-graph\\.compose: required field 'nodes' is missing: the names whose edges `second` holds, listed whether or not they have any\\. .* For one graph composed with itself, pass that graph's `nodes`$";
+      };
+    };
+    flake.testsError.settled-compose.test-compose-refuses-nodes-that-are-no-list = {
+      expr = builtins.deepSeq (genGraph.compose {
+        first.a = [ "b" ];
+        second = { };
+        nodes = 1;
+      }) true;
+      expectedError = {
+        type = "ThrownError";
+        msg = "^gen-graph\\.compose: `nodes` is a int, not a list of node ids$";
+      };
+    };
+    # The refusal names the row and the middle name.
+    flake.testsError.settled-compose.test-compose-names-the-row-and-the-gap = {
+      expr = builtins.deepSeq (genGraph.compose {
+        first.web = [ "apii" ];
+        second.api = [ "db" ];
+        nodes = [
+          "api"
+          "db"
+        ];
+      }) true;
+      expectedError = {
+        type = "ThrownError";
+        msg = "gen-graph\\.compose: \"web\" leads to \"apii\", which is not in `nodes`";
+      };
+    };
+
     # THE FORWARD WALKS, GIVEN `nodes`: the refusal names the door the caller applied, a listed node
     # that leads to the missing name, and that name; an unlisted start is named alone. Which answers
     # are refused is `tests/settled-walks.nix`.
@@ -2602,10 +2649,11 @@ in
         test-materialize-names-the-gap-in-its-own-row = names "materialize" "web" "apii" (
           (G.materialize typo).apii
         );
-        test-compose-names-the-gap-through-the-row = names "materialize" "web" "apii" (
+        test-compose-over-materialize-names-the-gap = names "compose" "web" "apii" (
           (G.compose {
             first = G.materialize typo;
             second = G.materialize typo;
+            inherit (typo) nodes;
           }).web
         );
         # An unlisted start's edges are never asked: the refusal is the library's, not the accessor's.

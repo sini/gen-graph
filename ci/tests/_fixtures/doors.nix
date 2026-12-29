@@ -309,11 +309,13 @@ in
         good = {
           first = { };
           second = { };
+          nodes = [ ];
         };
         drop = "second";
         required = [
           "first"
           "second"
+          "nodes"
         ];
       };
       differenceEdges = {

@@ -159,6 +159,7 @@
         graph.compose {
           first = em;
           second = em;
+          inherit (g) nodes;
         };
 
       # --- Registry utility: fromRegistry for declarative data ---

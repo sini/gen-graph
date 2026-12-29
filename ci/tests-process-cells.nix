@@ -121,7 +121,12 @@ let
     nodes = builtins.attrNames outsideRel;
     edges = id: outsideRel.${id};
   };
-  joined = first: second: graph.compose { inherit first second; };
+  joined =
+    first: second:
+    graph.compose {
+      inherit first second;
+      nodes = genList loc e;
+    };
   stepped = dF: r: builtins.trace "STEP" (graph.unionEdges (joined dF r) (joined r dF));
   closing =
     step:

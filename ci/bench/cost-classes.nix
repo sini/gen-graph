@@ -488,6 +488,7 @@ let
         g.compose {
           first = current;
           second = mat;
+          inherit nodes;
         }
       )
     ) mat;
