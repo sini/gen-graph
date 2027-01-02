@@ -67,6 +67,7 @@ let
     sort
     ;
   inherit (import ./key.nix { inherit prelude; } "gen-graph")
+    attrKey
     badResult
     keyedAttrs
     renderId
@@ -94,6 +95,7 @@ let
     }:
     channel:
     let
+      toKey = attrKey who;
       ordered = sort lessThan nodes;
       declsAt = decls channel;
       pushSet = emits channel;
@@ -115,7 +117,7 @@ let
           null
         else if !isString p then
           badResult who "parent" (renderId s) "a node id (a string) or null" p
-        else if table ? ${p} then
+        else if table ? ${toKey p} then
           p
         else
           throw (say who "parent ${renderId s} returned ${renderId p}, which is not in nodes");
@@ -135,7 +137,7 @@ let
           pulls = concatMap (
             r:
             if r ? pull then
-              concatMap (t: table.${t}.base null) (
+              concatMap (t: table.${toKey t}.base null) (
                 filter (t: t != s && (r.pull.group == "all" || group t == group s) && r.pull.accepts t) ordered
               )
             else
@@ -169,7 +171,7 @@ let
             let
               p = parentOf s;
             in
-            if p != null && any (r: r ? "inherit") rs && !bound then table.${p}.source else s;
+            if p != null && any (r: r ? "inherit") rs && !bound then table.${toKey p}.source else s;
         in
         {
           inherit
@@ -180,7 +182,8 @@ let
             bound
             source
             ;
-          read = args: if source == s then local args else table.${source}.local (inheritArgs source args);
+          read =
+            args: if source == s then local args else table.${toKey source}.local (inheritArgs source args);
         };
     in
     table;

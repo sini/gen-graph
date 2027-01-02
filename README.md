@@ -839,7 +839,7 @@ At node `s`: `base = raw s ++ (expose ? children's raw : [])`; `local = (base th
 
 **A bad `parent` is refused only by the reads that reach it**, unlike the partition surfaces, which refuse a bad record as a whole. Checking `parent` eagerly would survey every node's closure, and a read that never reaches a bad parent does not depend on it. Every exposing reader's read reaches every node's `parent`, through the expose filter.
 
-**Not refused: a context-carrying node id.** The memo is keyed by an id's text, but the reads index it by the id itself, so an id carrying string context aborts uncatchably at that index. Pass context-free ids.
+**Context-carrying node ids are accepted.** The memo is keyed and indexed by `attrKey` (text, context discarded), while `parentOf`, `source`, `inheritArgs`, and `raw` keep each node id's original context. Two nodes with the same text and differing context are refused as duplicates.
 
 **Cost.** Per application over S nodes: Θ(S log S) for the sort plus Θ(S) for the memo and the refusals; Θ(S) per expose, pull and push declaration at a reader, so Θ(S·D) per reader with D declarations; Θ(E) for `fired`, E = |`emits`|. The worst case over all readers is Θ(S²·D + S·E), with no production bound. A reader's record is computed at most once per application.
 

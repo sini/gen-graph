@@ -364,5 +364,117 @@ in
       expr = F.readOf F.parentControl "a";
       expected = [ "p#0" ];
     };
+
+    test-context-bearing-nodes-preserve-context-and-order = {
+      expr =
+        let
+          ctxStr1 = s: builtins.substring 0 0 "${builtins.toFile "ctx1" "1"}" + s;
+          ctxStr2 = s: builtins.substring 0 0 "${builtins.toFile "ctx2" "2"}" + s;
+          p = ctxStr1 "p";
+          c = ctxStr2 "c";
+          q = ctxStr1 "q";
+          t = F.oc {
+            nodes = [
+              p
+              c
+              q
+            ];
+            lessThan = a: b: a < b;
+            parent = n: if n == c then p else null;
+            group = _: "g";
+            decls =
+              _: n:
+              if n == p then
+                [
+                  { expose = true; }
+                  {
+                    pull = {
+                      group = "all";
+                      accepts = x: x == q;
+                    };
+                  }
+                ]
+              else if n == c then
+                [ { "inherit" = true; } ]
+              else
+                [ ];
+            emits = _: [ ];
+            present = _: _: false;
+            raw = n: _: args: [
+              {
+                from = builtins.unsafeDiscardStringContext n;
+                hasCtx = builtins.hasContext n;
+                inherit args;
+              }
+            ];
+            inheritArgs = src: args: {
+              inheritedFromCtx = builtins.hasContext src;
+              inherit args;
+            };
+          } "ch";
+        in
+        {
+          keys = builtins.attrNames t;
+          sourceHasCtx = builtins.hasContext t.c.source;
+          read = t.c.read "a";
+        };
+      expected = {
+        keys = [
+          "c"
+          "p"
+          "q"
+        ];
+        sourceHasCtx = true;
+        read = [
+          {
+            args = {
+              args = "a";
+              inheritedFromCtx = true;
+            };
+            from = "p";
+            hasCtx = true;
+          }
+          {
+            args = null;
+            from = "c";
+            hasCtx = true;
+          }
+          {
+            args = null;
+            from = "q";
+            hasCtx = true;
+          }
+        ];
+      };
+    };
+
+    test-context-bearing-same-text-refused-catchably = {
+      expr =
+        let
+          ctxStr1 = s: builtins.substring 0 0 "${builtins.toFile "ctx1" "1"}" + s;
+          ctxStr2 = s: builtins.substring 0 0 "${builtins.toFile "ctx2" "2"}" + s;
+        in
+        returns (
+          builtins.attrNames (
+            F.oc {
+              nodes = [
+                (ctxStr1 "x")
+                (ctxStr2 "x")
+              ];
+              lessThan = a: b: a < b;
+              parent = _: null;
+              group = _: "g";
+              decls = _: _: [ ];
+              emits = _: [ ];
+              present = _: _: false;
+              raw =
+                _: _: _:
+                [ ];
+              inheritArgs = _: args: args;
+            } "ch"
+          )
+        );
+      expected = false;
+    };
   };
 }
