@@ -33,22 +33,8 @@ let
   # The prelude shim from `default.nix`, repeated rather than imported, because the shipped
   # arm below has to be built on the SAME prelude the library uses — a copy of the
   # recurrence over a different `fix`/`genAttrs` would be measuring something else.
-  prelude =
-    let
-      lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
-      node = lock.nodes.gen-prelude.locked;
-    in
-    import "${
-      builtins.fetchTree {
-        inherit (node)
-          type
-          owner
-          repo
-          rev
-          narHash
-          ;
-      }
-    }/lib";
+  inherit (import ../bench-lock.nix) fetch;
+  prelude = import "${fetch "gen-prelude"}/lib";
   g = import ../../lib { inherit prelude; };
 
   ix = m: builtins.genList (i: i) m;

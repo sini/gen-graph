@@ -1514,8 +1514,8 @@ nix flake check ./ci               # the batch gate, which covers ./ci#tests; un
 `_`-prefixed included — and the remedy is `git add` or a move. The unguarded forms read a
 git-filtered copy of the tree, so an untracked cell is silently absent and the run stays green.
 
-**790 tests** across **44 suites** in `./ci#tests`
-(`nix-unit --flake ./ci#tests` ⇒ `790/790 successful`) (`arms`, `caller-functions`, `caller-results`, `closure-targets`,
+**793 tests** across **44 suites** in `./ci#tests`
+(`nix-unit --flake ./ci#tests` ⇒ `793/793 successful`) (`arms`, `caller-functions`, `caller-results`, `closure-targets`,
 `construction`, `context-node-names`, `counted-runs`, `cycle-through`, `declared-edges`,
 `doors`, `edge-maps`, `edges-results`, `endpoints`, `entry`,
 `enumerate`, `fixpoint-tests`, `gen-ci-examples`, `global`, `hoist`,

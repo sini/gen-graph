@@ -32,22 +32,8 @@
   arm ? "door",
 }:
 let
-  prelude =
-    let
-      lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
-      node = lock.nodes.gen-prelude.locked;
-    in
-    import "${
-      builtins.fetchTree {
-        inherit (node)
-          type
-          owner
-          repo
-          rev
-          narHash
-          ;
-      }
-    }/lib";
+  inherit (import ../bench-lock.nix) fetch;
+  prelude = import "${fetch "gen-prelude"}/lib";
   g = import ../../lib { inherit prelude; };
 
   ix = m: builtins.genList (i: i) m;

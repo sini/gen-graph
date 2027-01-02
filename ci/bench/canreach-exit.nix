@@ -85,22 +85,8 @@ let
   # `default.nix`'s prelude shim, spelled out here so the library and the reproduced baseline
   # share ONE prelude — a second evaluation of gen-prelude would be priced as if it were the
   # construction. (`canReach` itself takes no prelude; this is what `import ../../lib` needs.)
-  prelude =
-    let
-      lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
-      node = lock.nodes.gen-prelude.locked;
-    in
-    import "${
-      builtins.fetchTree {
-        inherit (node)
-          type
-          owner
-          repo
-          rev
-          narHash
-          ;
-      }
-    }/lib";
+  inherit (import ../bench-lock.nix) fetch;
+  prelude = import "${fetch "gen-prelude"}/lib";
   g = import ../../lib { inherit prelude; };
 
   # ── THE BASELINE, VERBATIM BEFORE THE EARLY EXIT ──
