@@ -209,14 +209,20 @@ let
       revEdges = id: reverseIndex.${toKey id} or [ ];
       # bound here with the index, so a held application walks to the missing names once
       leading = _leadingTo who (missingFrom who nodes reverseIndex) revEdges;
+      nothingMissing = leading == [ ];
     in
     targetId:
     builtins.seq (identifier who targetId) (
-      _settled who leading targetId (
+      if nothingMissing then
         builtins.sort builtins.lessThan (
           traverse.threaded.reachableFrom "reachableFrom" { edges = revEdges; } targetId
         )
-      )
+      else
+        _settled who leading targetId (
+          builtins.sort builtins.lessThan (
+            traverse.threaded.reachableFrom "reachableFrom" { edges = revEdges; } targetId
+          )
+        )
     );
   dependentsOf = accessorDoor "dependentsOf" [
     "edges"
@@ -246,6 +252,7 @@ let
       toKey = attrKey "dependentsFrontier";
       revOf = id: reverseIndex.${toKey id} or [ ];
       missing = missingFrom "dependentsFrontier" nodes reverseIndex;
+      nothingMissing = missing == [ ];
     in
     targetId: prune:
     let
@@ -269,6 +276,10 @@ let
       # Stopped at the target, the answer is empty and no edge is read.
       if !expands targetId then
         [ ]
+      else if nothingMissing then
+        builtins.sort builtins.lessThan (
+          builtins.filter (id: id != targetId) (map (item: item.key) reached)
+        )
       else
         _settled "dependentsFrontier" (_leadingTo "dependentsFrontier" missing follow) targetId (
           builtins.sort builtins.lessThan (
